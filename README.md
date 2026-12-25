@@ -71,3 +71,38 @@ On the tested Steam install, verify decoded 544 galleries and 3,499 frames
 (85,411,485 pixels). SHA-256 matched the CMDT RGBA output for all 151 menu
 frames across 22 galleries. Other game builds and galleries outside this
 subset have not been compared pixel by pixel.
+
+## Video Remaster
+
+Select Pyro Studios or Summer 1940. The left side shows the complete
+640x480 source and the right side shows the 2560x1920 render. Drag the
+divider or use the buttons above the picture to isolate either side.
+Playback, seeking, frame steps and fullscreen apply to the pair.
+
+The audio buttons below the timeline switch independently of the picture.
+Original plays the WMA decoded from the Steam POP. MP4 plays the decoded
+AAC from the render. Both use a shared Web Audio clock and volume setting.
+The MKV master retains the WMA packets without re-encoding.
+
+### Generate local files
+
+Use FFmpeg with libx264 and libvpx-vp9 and the CUDA environment in
+[AI preview](tools/AI-PREVIEW.md). Only the following model is needed
+for the full movies. From the repository root in PowerShell run
+
+    gh release download v0.2.5.0 -R xinntao/Real-ESRGAN -p realesr-animevideov3.pth -D target/models
+    $game = 'C:\Program Files (x86)\Steam\steamapps\common\Commandos 2 Men of Courage'
+    target/ai-env/Scripts/python.exe tools/render_intros.py "$game"
+
+For existing renders, generate just the comparison files with
+
+    target/ai-env/Scripts/python.exe tools/movie_references.py "$game"
+
+Use --bin target/release for the release viewer. Files go to video-cache/full
+beside the executable. Rendering supports --only pyro or --only history.
+The Steam inputs under DATA/WOFIP are DATARO.pop (400 frames, AnimeVideo v3)
+and DATALE00.pop (2225 frames, bicubic). Both retain 25 fps and 4:3.
+The source references use lossless VP9. The 32-bit float WAVs allow
+instant switching. The original reference includes 2051 samples of leading
+silence at 22050 Hz for the first decoded WMA timestamp in these two files.
+No game files are modified.
