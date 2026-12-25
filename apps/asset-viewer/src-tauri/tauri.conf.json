@@ -16,7 +16,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+      "assetProtocol": { "enable": true, "scope": [] },
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost http://asset.localhost asset:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: http://asset.localhost asset:",
       "capabilities": [
         {
           "identifier": "main",

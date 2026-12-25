@@ -64,7 +64,9 @@ function Picture({source,frame,thumb=false,hd=0,method='original',hash=''}:{
 
 const videoOptions=(entry:Entry)=>entry.path.toUpperCase()==='DATA/MENUS/VIDEOOPTS.GRL'
 const views=['Original','HD','Compare'] as const
+import {VideoRemaster} from './VideoRemaster'
 function App(){
+ const [movies,showMovies]=useState(false)
  const [mode,setMode]=useState<'Original'|'HD'|'Compare'>('Compare')
  const [archive,setArchive]=useState('')
  const [generation,setGeneration]=useState(0)
@@ -148,15 +150,17 @@ function App(){
  const go=(i:number)=>{if(i>=0&&i<frames.length)select(i)}
 
  return <main onKeyDown={e=>{
-  if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)return
+  if(movies || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)return
   if(e.key==='ArrowRight')go(index+1)
   if(e.key==='ArrowLeft')go(index-1)
  }}>
  <header><div className="badge">C2</div><strong>ASSET VIEWER</strong><small>CLASSIC (2001) EDITION</small>
- <span className="grow"/><code>{archive} {generation>0&&' / '+entries.length+' GRL'}</code>
+ <button aria-pressed={!movies} onClick={()=>showMovies(false)}>Assets</button>
+ <button aria-pressed={movies} onClick={()=>showMovies(true)}>Video Remaster</button>
+ <span className="grow"/>{!movies&&<><code>{archive} {generation>0&&' / '+entries.length+' GRL'}</code>
 
- <button className="primary" disabled={busy} onClick={browse}>Open archive…</button></header>
- <aside><strong>Archive files</strong><div className="tabs">{['Menus','All GRL'].map((t,i)=><button key={t} aria-pressed={menus===(i===0)} onClick={()=>onlyMenus(!i)}>{t}</button>)}</div>
+ <button className="primary" disabled={busy} onClick={browse}>Open archive…</button></>}</header>
+ {movies?<VideoRemaster/>:<><aside><strong>Archive files</strong><div className="tabs">{['Menus','All GRL'].map((t,i)=><button key={t} aria-pressed={menus===(i===0)} onClick={()=>onlyMenus(!i)}>{t}</button>)}</div>
  <input aria-label="Filter by path" value={query} onChange={e=>search(e.target.value)} placeholder="Search archive…"/>
  <small>GALLERIES · {visible.length}</small>
  <nav>{visible.map(e=><button key={e.id} title={e.path} aria-pressed={e.id===entry?.id} onClick={()=>{if(e!==entry){setFrames([]);select(0);choose(e)}}}>
@@ -225,6 +229,6 @@ function App(){
  <span className="grow"/><button aria-label="Previous image" disabled={!index} onClick={()=>go(index-1)}>←</button><code>{pad(f?index+1:0)} / {pad(frames.length)}</code><button aria-label="Next image" disabled={index>=frames.length-1} onClick={()=>go(index+1)}>→</button></div>
  <div className="strip" aria-label="Images in selected file">{entry&&frames.map((frame,i)=><button key={entry.id+'-'+i} title={frame.name} aria-pressed={i===index} onClick={()=>select(i)}>
  <div><Picture thumb frame={frame} source={{generation,id:entry.id,index:i}}/></div><span>{entry.path.includes('/MENUS/')&&frame.width===640&&frame.height===480?'HD · ':pad(i+1)+'　'}{frame.name}</span></button>)}</div>
- </section></main>
+ </section></>}</main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

@@ -106,12 +106,41 @@ fn prediction(hash: String, model: String) -> Result<Response, String> {
     Ok(Response::new(bytes))
 }
 
+#[tauri::command]
+fn full_movie(clip: String, app: tauri::AppHandle) -> Result<[PathBuf; 4], String> {
+    use tauri::Manager;
+    let method = match clip.as_str() {
+        "pyro" => "anime",
+        "history" => "bicubic",
+        _ => return Err("Unknown clip".into()),
+    };
+    let dir = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .with_file_name("video-cache")
+        .join("full");
+    let paths = [
+        dir.join(format!("{clip}-original.webm")),
+        dir.join(format!("{clip}-{method}.mp4")),
+        dir.join(format!("{clip}-source.wav")),
+        dir.join(format!("{clip}-aac.wav")),
+    ];
+    for path in &paths {
+        if !path.is_file() {
+            return Err("Missing comparison files. See Video Remaster in README.md.".into());
+        }
+        app.asset_protocol_scope()
+            .allow_file(path)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(paths)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(Session::default()))
         .invoke_handler(tauri::generate_handler![
-            load, frames, pixels, available, prediction
+            load, frames, pixels, available, prediction, full_movie
         ])
         .run(tauri::generate_context!())
         .expect("Viewer startup failed");
