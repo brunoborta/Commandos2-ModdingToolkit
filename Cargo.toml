@@ -1,0 +1,6 @@
+[workspace]
+members = ["crates/commandos-core", "apps/asset-viewer/src-tauri"]
+default-members = ["crates/commandos-core"]
+resolver = "2"
+[profile.dev]
+debug = 0
