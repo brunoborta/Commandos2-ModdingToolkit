@@ -6,3 +6,4 @@ gen/
 *.GRL
 .env
 *.log
+__pycache__/
