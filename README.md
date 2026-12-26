@@ -35,6 +35,9 @@ Each tab generates its own files, with the progress next to the button:
   chosen model. Save PNG exports the picture on screen.
 - Video Remaster: Generate movie renders the selected opening movie. It needs
   FFmpeg on PATH, and Pyro Studios also needs an NVIDIA card.
+  Install all 16 in the game renders every video of the game, the mission scenes
+  included, and installs them for a ModernPatch build with HD videos. It needs
+  FFmpeg and an NVIDIA card, takes about 3 minutes and waits for the game to be closed.
 - HD Menus: Generate all menus builds every redesigned screen and installs them
   in Commandos2-ModernPatch\hd, for a ModernPatch build with HD menus. It takes
   about 3 minutes on an RTX 4070 Ti and waits for the game to be closed.

@@ -24,7 +24,9 @@ export function VideoRemaster({game,generator}:{game:string,generator:Generator}
    </div>
   </aside>
   <section className="render">
-   <div className="lab"><GenerateButton generator={generator} job={clip} label="Generate movie" game={game}/></div>
+   <div className="lab"><GenerateButton generator={generator} job={clip} label="Generate movie" game={game}/>
+    <span className="grow"/>
+    <GenerateButton generator={generator} job="videos" label="Install all 16 in the game" game={game}/></div>
    {/* Close the files while they are being replaced. */}
    {generator.busy&&generator.job===clip?<div className="movie-stage"><p>Generating {clips[clip].name}…</p></div>:
     <Comparison key={clip+generator.finished} clip={clip}/>}

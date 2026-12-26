@@ -23,7 +23,9 @@ URLS = {
 
 def models(job):
     """The entries of URLS that a job needs"""
-    return ["general", "swinir"] if job == "menus" else [job] if job in URLS else []
+    if job in ("menus", "videos"):
+        return ["general", "swinir"] if job == "menus" else ["pyro"]
+    return [job] if job in URLS else []
 
 
 def weights(job):
@@ -43,7 +45,7 @@ def install(job):
     sp.run(pip + ["torch==2.8.0", "torchvision==0.23.0",
                   "--index-url", "https://download.pytorch.org/whl/cu128"], check=True)
     sp.run(pip + ["spandrel==0.4.2"], check=True)
-    if job == "menus":
+    if job in ("menus", "videos"):
         sp.run(pip + ["opencv-python-headless==5.1.0.95"], check=True)
     if models(job):
         sp.run([str(PYTHON), "-E", "-s", "-u", "-X", "utf8", __file__, job, "--weights"], check=True)
@@ -66,28 +68,30 @@ def download(job):
 
 def generate(args):
     print("Checking requirements…")
-    movie = args.job in ("pyro", "history")
+    movie = args.job in ("pyro", "history", "videos")
     if movie:
         for tool in ("ffmpeg", "ffprobe"):
             if not shutil.which(tool):
                 raise RuntimeError(f"Install FFmpeg with {tool} on PATH and restart the viewer.")
         encoders = sp.check_output(["ffmpeg", "-hide_banner", "-encoders"])
-        for codec in (b"libx264", b"libvpx-vp9", b"aac"):
+        for codec in (b"wmv2",) if args.job == "videos" else (b"libx264", b"libvpx-vp9", b"aac"):
             if codec not in encoders:
                 raise RuntimeError("FFmpeg needs " + codec.decode())
     if not all(weights(model)[0].is_file() for model in models(args.job)):
         raise RuntimeError("Missing model. Enable Install requirements and retry.")
     if movie:
-        if args.job == "pyro":
+        if args.job != "history":
             import torch
             if not torch.cuda.is_available():
                 raise RuntimeError("AnimeVideo v3 requires a CUDA-enabled NVIDIA GPU.")
+    if args.job in ("menus", "videos"):
+        script = ROOT / "tools/hd-menus" / ("build.py" if args.job == "menus" else "videos.py")
+        cmd = [sys.executable, "-E", "-s", "-u", "-X", "utf8", script, args.game]
+        sys.exit(sp.run(cmd + (["--bin", args.bin] if args.job == "menus" else [])).returncode)
+    if movie:
         from render_intros import render
         print("Preparing movie…")
         render(args.game, args.bin / "video-cache/full", args.job)
-    elif args.job == "menus":
-        script = ROOT / "tools/hd-menus/build.py"
-        sys.exit(sp.run([sys.executable, "-E", "-s", "-u", "-X", "utf8", script, args.game, "--bin", args.bin]).returncode)
     else:
         from preview_ai import generate_preview
         print("Loading selected image and model…")
@@ -96,7 +100,7 @@ def generate(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("job", choices=["real", "swinir", "ultra", "pyro", "history", "menus"])
+    parser.add_argument("job", choices=["real", "swinir", "ultra", "pyro", "history", "menus", "videos"])
     parser.add_argument("--setup", action="store_true")
     parser.add_argument("--weights", action="store_true")
     parser.add_argument("--bin", type=Path)

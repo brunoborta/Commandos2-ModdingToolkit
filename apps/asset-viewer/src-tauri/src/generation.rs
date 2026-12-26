@@ -152,7 +152,7 @@ pub async fn generate(
             None
         } else {
             let file = match job.as_str() {
-                "pyro" => "DATARO.pop",
+                "pyro" | "videos" => "DATARO.pop",
                 "history" => "DATALE00.pop",
                 _ => return Err("Unknown render".into()),
             };
