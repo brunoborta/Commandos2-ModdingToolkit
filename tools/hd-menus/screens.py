@@ -453,6 +453,19 @@ def build(kind, hot):
     return img
 
 
+def write_thumb(folder):
+    """The pin of the sliders; returns its part of the layout"""
+    T = [thumb(h) for h in (False, True)]
+    save(
+        f"{folder}/thumb.bmp",
+        np.vstack([np.hstack([c, np.repeat(a[..., None] * 255, 3, 2)]) for c, a in T])
+        .round()
+        .clip(0, 255)
+        .astype(np.uint8),
+    )
+    return f"\n[thumb]\nsize={TW},{TH}\ncenter=32,36\n"
+
+
 def write_pack(root, kind):
     """Write one screen in the layout ModernPatch reads"""
     o = f"{root}/{kind}"
@@ -473,15 +486,7 @@ def write_pack(root, kind):
         C = [((CX - 270, 389, CX + 270, 487), (320, 185))] if kind == "game" else []
         if kind == "game":
             t += "\n[result]\nrect=" + j(RX, 312, RX + 280, 348) + "\n"
-        T = [thumb(h) for h in (False, True)]
-        save(
-            o + "/thumb.bmp",
-            np.vstack([np.hstack([c, np.repeat(a[..., None] * 255, 3, 2)]) for c, a in T])
-            .round()
-            .clip(0, 255)
-            .astype(np.uint8),
-        )
-        t += "\n[thumb]\nsize=%s\ncenter=32,36\n" % j(TW, TH)
+        t += write_thumb(o)
         for i, (_, y, (ol, ot, ow, op), f, x0, k, n, v) in enumerate(SOUND if kind == "sound" else GAME):
             X = x0 - Z * (op + PIN // 2)
             t += "\n[slider%d]\nto=%s\nfrom=%s\nfield=%d\n" % (

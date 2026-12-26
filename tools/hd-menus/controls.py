@@ -148,7 +148,7 @@ PANEL = (110, 326, 1810, 914)
 AREA = (40, 106, 1880, 920)  # what changes with the tab
 MESSAGE = (260, 926, 1660, 966)
 FOOT = 1016
-BOXES = (330, 750, 1170)
+PRESET_X, PRESET_Y = (620, 850, 1080), 996  # the three places of the slider
 RESET = (1440, 978, 1740, 1054)
 CELL, CAP = 72, 48  # sprite, key cap inside it
 
@@ -332,17 +332,10 @@ def cap_sprites():
 
         return draw
 
-    def check(img, cx, cy):
-        m = np.zeros((H, W), np.uint8)
-        tick = np.array([[[cx - 9, cy], [cx - 2, cy + 8], [cx + 11, cy - 11]]])
-        cv2.polylines(m, tick, False, 255, 5, cv2.LINE_AA)
-        m = m[..., None] / 255.0
-        img[:] = img * (1 - m) + np.array([200, 240, 255]) * m
-
     rows = []
     for hot in (False, True):
         for alt in (False, True):
-            cells = [sprite(cap(c, alt, hot)) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ?"] + [sprite(check)]
+            cells = [sprite(cap(c, alt, hot)) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ?"]
             rows.append(np.hstack([c for c, _ in cells] + [a for _, a in cells]))
     return np.vstack(rows).round().astype(np.uint8)
 
@@ -390,18 +383,10 @@ def cells(count):
 def foot(img, art, hot):
     panel(img, art, *RESET, small=True)
     screens.write(img, "RESET", (RESET[0] + RESET[2]) / 2, FOOT, 24, 2, HOT if hot else CREAM)
-    rects = []
-    for text, cx in zip(PRESETS, BOXES):
-        w = width(text, 22)
-        x = cx - (w + 52) // 2
-        screens.soft_shadow(img, x, FOOT - 17, x + 34, FOOT + 17, 5, 0.7)
-        img[FOOT - 17 : FOOT + 17, x : x + 34] *= 0.25
-        cv2.rectangle(
-            img, (x + 1, FOOT - 16), (x + 32, FOOT + 15), (110, 160, 190) if hot else (70, 95, 108), 3
-        )
-        left(img, text, x + 44, FOOT, 22, HOT if hot else DIM)
-        rects.append(((x - 8, FOOT - 26, x + 52 + w, FOOT + 26), (x + 17, FOOT)))
-    return rects
+    left(img, "PRESET:", 330, PRESET_Y, 24, CREAM)
+    screens.rail(img, PRESET_X[0] - 32, PRESET_X[-1] + 32, PRESET_Y, len(PRESETS) - 1)
+    for text, x in zip(PRESETS, PRESET_X):
+        screens.write(img, text, x, PRESET_Y + 42, 20, 1, HOT if hot else DIM)
 
 
 def build(cli, game, root, models, device, step):
@@ -430,7 +415,7 @@ def build(cli, game, root, models, device, step):
         screens.rng = np.random.default_rng(12)
         for i, button in enumerate(buttons):
             tab_button(img, button, i, False, hot)
-        boxes = foot(img, frame, hot)
+        foot(img, frame, hot)
         pictures.append(img)
     screens.save(out / "normal.bmp", screens.finish(pictures[0]))
     screens.save(out / "hover.bmp", screens.finish(pictures[1]))
@@ -439,10 +424,10 @@ def build(cli, game, root, models, device, step):
     j = lambda *a: ",".join(str(int(v)) for v in a)
     text = f"[screen]\nsize={W},{H}\n\n[text]\nfont=Stardos Stencil\nsize=27\n"
     text += f"\n[keys]\narea={j(*AREA)}\nmessage={j(*MESSAGE)}\ncell={CELL}\n"
-    for i, (_, box) in enumerate(boxes):
-        text += f"box{i}={j(*box)}\n"
+    text += f"pins={j(*PRESET_X, PRESET_Y)}\n" + screens.write_thumb(out)
     # Controls: the tabs, the three presets and Reset, in this order.
-    places = [(x - 78, TAB_Y - 86, x + 78, TAB_Y + 86) for x in TAB_X] + [r for r, _ in boxes] + [RESET]
+    places = [(x - 78, TAB_Y - 86, x + 78, TAB_Y + 86) for x in TAB_X]
+    places += [(x - 115, PRESET_Y - 28, x + 115, PRESET_Y + 66) for x in PRESET_X] + [RESET]
     for i, r in enumerate(places):
         text += f"\n[control{i}]\nto={j(*r)}\nfrom=2,2\n"
     for t, (_, actions) in enumerate(TABS):
