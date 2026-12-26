@@ -15,7 +15,7 @@ from screens import CREAM
 RANKS = 10
 SOURCES = {  # as in background.py
     ("MISSIONS", 0): "f448e4c4ce07a0bfe556d0fa19ce14fdcb26138b79098fbfe878989c16b23471",
-    ("MISSIONS", 15): "fafe0b6447e05cdce0a0284c6ffd17204fdf77479786a53c85d35b8723bb8566",  # the seal, lit
+    ("CONDEC", 1): "06c7a219886200488d8215315f136b0a076958b2bee8030e16414e1e646d2555",  # a medal
     ("MISSIONS", 16): "78391ebd6805ea947cebebc40517483834881efcbc09ca54789a7e8f60eae0d9",  # the insignias
     ("MISSIONS", 17): "69db2d9bf9cfc151c64daa92629bc756d6b40b8fa7141af4a13a0998c9171a58",
     ("MISSIONS", 18): "25a21afe81dae94151f3496c38b70efa0a28ea0dbe46253165aaf29b05ef4398",
@@ -27,7 +27,7 @@ SOURCES = {  # as in background.py
     ("MISSIONS", 24): "b90bfdb9a23caf461e364a345682c7794d218e7bb73f66ec10c6464bb5726578",
     ("MISSIONS", 25): "b9147a0a40c73da19fab12dd8eb10689f6690f18af36394382c80e1b1ffd10d6",
 }
-SHAPES = {("MISSIONS", 15): (29, 59)} | {("MISSIONS", 16 + i): (49, 175) for i in range(RANKS)}
+SHAPES = {("CONDEC", 1): (183, 91)} | {("MISSIONS", 16 + i): (49, 175) for i in range(RANKS)}
 W, H, CX = 1920, 1080, 960
 WIDE = 854  # columns of the 16:9 picture before upscaling
 LIST = 72, 198, 1850, 666  # nine rows, like the game's list
@@ -39,10 +39,11 @@ START = CX, 1027, 412, 104
 LEVELS = ("NORMAL", 872, 392), ("HARD", 927, 417), ("VERY HARD", 982, 442)  # y here and in the game
 LEVEL_X = 64, 570
 PLAYER = 690, 850, 1190, 898
-RANK_X = 1539  # centre of the panel, for the rank's name, its insignia and the seal
+RANK_X = 1539  # centre of the panel, for the rank's name, its insignia and the medals
 RANK_NAME = 1236, 850, 1842, 898
-RANK_W, RANK_H, RANK_Y = 394, 110, 904
-SEAL_W, SEAL_H, SEAL_Y = 134, 70, 1010
+RANK_W, RANK_H, RANK_Y = 358, 100, 896
+MEDALS = RANK_X, 1036, 300, 76
+MEDAL_W, MEDAL_H = 33, 38
 
 
 def remove(src):
@@ -50,7 +51,7 @@ def remove(src):
     closed = cv2.morphologyEx(u8(src), cv2.MORPH_CLOSE, np.ones((17, 17)))
     closed = cv2.GaussianBlur(closed, (0, 0), 2).astype(np.float32)
     k = np.zeros((480, 640), np.float32)
-    k[16:73, 92:345] = k[28:73, 340:522] = 1
+    k[16:73, 92:345] = k[38:73, 340:522] = 1
     k = cv2.GaussianBlur(k, (0, 0), 4)[..., None] * 0.85
     src = src * (1 - k) + np.minimum(closed, src + 80) * k
     hole = np.zeros((480, 640), np.uint8)
@@ -83,7 +84,7 @@ def edge(out, src, rows, to, piece):
 
 
 def widen(picture, paper):
-    """The 16:9 screen without what is drawn anew: title, boxes, buttons, seal and scroll bar"""
+    """The 16:9 screen without what is drawn anew: title, boxes, buttons and scroll bar"""
     src, paper = remove(background.descan(picture)), paper.astype(np.float32)
     upper = stretch(src, [(0, 0), (150, 150), (400, 614), (640, WIDE)])
     for rows in ((73, 87), (295, 312)):
@@ -102,44 +103,63 @@ def widen(picture, paper):
     k = smooth((y - 340) / 14)[..., None]
     out = upper * (1 - k) + lower * k
 
-    # Plain paper where the hanging boxes, START GAME and the seal were.
+    # Plain paper where the hanging boxes, START GAME and the medals' seal were.
     grain = np.where(y[..., None] < 240, paper, paper[::-1]) - paper.mean((0, 1))
     boxes = smooth((y - 309) / 3) * smooth((345 - y) / 8) * smooth((x - 40) / 20) * smooth((815 - x) / 20)
     start = smooth((y - 424) / 8) * smooth((x - 284) / 8) * smooth((526 - x) / 6)
-    seal = smooth((y - 471) / 3) * smooth((x - 560) / 12) * smooth((800 - x) / 12)
-    k = np.maximum(np.maximum(boxes, start), seal)[..., None]
+    medals = smooth((y - 471) / 3) * smooth((x - 560) / 12) * smooth((800 - x) / 12)
+    k = np.maximum(np.maximum(boxes, start), medals)[..., None]
     out = out * (1 - k) + (grain * 0.9 + src[340:356, 20:620].mean((0, 1))) * k
 
-    # Light paper behind the title.
+    # The girders go on to the ornament at the left, at their own width.
     noise = np.random.default_rng(5).standard_normal((480, WIDE)).astype(np.float32)
     noise = cv2.GaussianBlur(noise, (0, 0), 7)
     noise *= 4 / noise.std()
-    light = src[20:70, 540:570].mean((0, 1)) * 0.5 + src[4:12, 150:400].mean((0, 1)) * 0.5
-    k = smooth((y - 12 - 18 * smooth((x - 470) / 40) + noise * 0.5) / 10) * smooth((74 - y) / 3)
-    k = (k * smooth((x - 96 + noise) / 30) * smooth((762 - x + noise) / 40))[..., None]
-    out = out * (1 - k) + ((paper - paper.mean((0, 1))) * 0.8 + light * 0.92) * k
+    piece = src[:, 378:538]
+    band = np.hstack([piece, piece[:, ::-1], piece, src[:, 378:]])[:, -WIDE:]
+    band = np.pad(band, ((0, 0), (WIDE - band.shape[1], 0), (0, 0)), "edge")
+    k = (smooth((x - 120 + noise) / 40) * smooth((40 - y + noise * 0.3) / 4))[..., None]
+    out = out * (1 - k) + band * k
+    # Below them, plain sky where the title's shadow copies were.
+    sky = src[44:68, 526:566].mean((0, 1))
+    k = smooth((y - 36 + noise * 0.3) / 6) * smooth((74 - y) / 3)
+    k = (k * smooth((x - 120 + noise) / 40) * smooth((762 - x + noise) / 40))[..., None]
+    out = out * (1 - k) + (grain * 0.7 + sky) * k
+    return u8(rank_panel(out, src, x, y))
 
-    # Inside the rank's panel.
-    plain = smooth((y - 374) / 3) * smooth((452 - y) / 3) * smooth((x - 546) / 14) * smooth((738 - x) / 20)
-    foot = smooth((y - 442) / 3) * smooth((452 - y) / 2) * smooth((x - 700) / 6) * smooth((782 - x) / 6)
-    k = np.maximum(plain, foot)[..., None]
-    return u8(out * (1 - k) + (grain * 0.35 + src[380:445, 60:160].mean((0, 1))) * k)
+
+def rank_panel(out, src, x, y):
+    """Its inside: a piece of the map, the lighter band of the rank's name and the emblem"""
+    tone = src[404:444, 440:510].mean((0, 1))
+    x0, x1, y0, y1 = 536, 834, 373, 452
+    piece = src[212 : 212 + y1 - y0, 236 : 236 + x1 - x0]
+    inside = np.zeros_like(out)
+    inside[y0:y1, x0:x1] = (piece - cv2.GaussianBlur(piece, (0, 0), 25)) * 1.15 + tone
+    inside *= 1 + 0.42 * (smooth((y - 376) / 2) * smooth((400 - y) / 2))[..., None]
+    # The emblem stays as in the original, as far from the right edge.
+    shift = WIDE - 640
+    k = smooth((x - 500 - shift) / 16)[..., None]
+    inside[:, shift:] = inside[:, shift:] * (1 - k[:, shift:]) + src * k[:, shift:]
+    k = smooth((y - 374) / 3) * smooth((x - 539) / 3) * smooth((829 - x) / 3)
+    # Around the frame's rounded corners at the foot.
+    corner = np.minimum(np.hypot(x - 551, y - 438), 1e9)
+    k = k * smooth((451 - y) / 3) * np.where((x < 551) & (y > 438), smooth((13 - corner) / 2), 1)
+    corner = np.hypot(x - 817, y - 438)
+    k = (k * np.where((x > 817) & (y > 438), smooth((13 - corner) / 2), 1))[..., None]
+    return out * (1 - k) + inside * k
 
 
 def blend(predictions):
     return predictions[0].astype(np.float32) * 0.6 + predictions[1].astype(np.float32) * 0.4
 
 
-def seals(picture, lit, upscale):
-    """The button at the foot of the rank's panel, plain and lit"""
-    pictures = []
-    for hot in (False, True):
-        whole = picture.copy()
-        if hot:
-            whole[451:480, 494:553] = lit
-        big = blend(upscale(u8(background.descan(whole[440:480, 484:563]))))
-        pictures.append(cv2.resize(big[36:160, 38:276], (SEAL_W, SEAL_H), interpolation=cv2.INTER_AREA))
-    return pictures
+def medal(frame, upscale):
+    """The star of a medal, without its ribbon: colour and coverage"""
+    big = blend(upscale(frame))
+    cover = (frame.max(2) > 8).astype(np.float32)[79:183]
+    cover[:6, :37] = cover[:6, 50:] = 0  # the ring
+    size = MEDAL_W, MEDAL_H
+    return [cv2.resize(m, size, interpolation=cv2.INTER_AREA) for m in (big[79 * 4 : 183 * 4], cover)]
 
 
 def insignias(picture, frames, upscale):
@@ -190,7 +210,7 @@ def level_box(y):
     return LEVEL_X[0], y - STRIP_H // 2, LEVEL_X[1], y + STRIP_H // 2
 
 
-def draw(hot, paper, seal):
+def draw(hot, paper, star):
     screens.rng = np.random.default_rng(11)
     img = screens.bg.copy()
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -204,8 +224,11 @@ def draw(hot, paper, seal):
     screens.left(img, "KEYED MISSION:", KEYED_X, 727, cap=27)
     for text, y, _ in LEVELS:
         button(img, level_box(y), text, 26, hot, paper)
-    screens.soft_shadow(img, RANK_X - SEAL_W // 2, SEAL_Y, RANK_X + SEAL_W // 2, H, 7, 0.6, off=0)
-    img[SEAL_Y:H, RANK_X - SEAL_W // 2 : RANK_X + SEAL_W // 2] = seal
+    cx, cy, _, _ = MEDALS
+    screens.plate(img, *MEDALS, "", hot)
+    screens.write(img, "MEDALS", cx + 24, cy, 22, 2, (26, 20, 14) if hot else CREAM, dark=hot)
+    colour, cover = star
+    screens.over(img, cover, cx - 103, cy - cover.shape[0] // 2, u8(colour * (1.25 if hot else 1.1)))
     screens.plate(img, *START, "START GAME", hot)
     return screens.finish(img)
 
@@ -216,17 +239,18 @@ def build(root, frames, wide, upscale):
     picture = frames["MISSIONS", 0]
     screens.set_background(*upscale(wide))
     paper = screens.bg
-    seal = seals(picture, frames["MISSIONS", 15], upscale)
+    star = medal(frames["CONDEC", 1], upscale)
     ranks = insignias(picture, frames, upscale)
     screens.set_background(*upscale(widen(picture, wide)))
     screens.paper = paper
     cx, cy, w, h = START
+    top = MEDALS[1] - MEDALS[3] // 2
     controls = [
         ((cx - w // 2, cy - h // 2, cx + w // 2, H), (318, 460)),
         (SAVED, (147, 322)),
         *((level_box(y), (118, source)) for _, y, source in LEVELS),
-        ((RANK_X - SEAL_W // 2, SEAL_Y, RANK_X + SEAL_W // 2, H), (523, 465)),
-        ((RANK_X - 150, RANK_Y, RANK_X + 150, SEAL_Y), (524, 430)),
+        ((RANK_X - MEDALS[2] // 2, top, RANK_X + MEDALS[2] // 2, H), (523, 465)),
+        ((RANK_X - 150, RANK_Y, RANK_X + 150, top), (524, 430)),
     ]
     text = players.layout((W, H), controls, FONT_SIZE)
     text += f"\n[list]\nrect={j(LIST)}\nname={NAME_X}\nnumber={LIST[2]}\n"
@@ -245,4 +269,4 @@ def build(root, frames, wide, upscale):
     bar = [players.scroll_bar(hot, LIST[3] - LIST[1]) for hot in (False, True)]
     screens.save(out / "bar.bmp", u8(np.vstack(bar).round()))
     screens.save(out / "ranks.bmp", ranks)
-    players.write_files(out, [draw(hot, paper, seal[hot]) for hot in (False, True)], text)
+    players.write_files(out, [draw(hot, paper, star) for hot in (False, True)], text)
