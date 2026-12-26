@@ -2,8 +2,21 @@
 use std::path::{Path, PathBuf};
 use tauri::ipc::Response;
 
-const MENUS: [&str; 10] = [
-    "main", "options", "sound", "game", "controls", "players", "missions", "load", "confirm",
+const MENUS: [&str; 15] = [
+    "main",
+    "options",
+    "sound",
+    "game",
+    "controls",
+    "players",
+    "missions",
+    "load",
+    "medals",
+    "ingame",
+    "ingame-options",
+    "ingame-game",
+    "save",
+    "confirm",
     "notice",
 ];
 

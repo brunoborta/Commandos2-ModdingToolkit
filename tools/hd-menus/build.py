@@ -15,8 +15,10 @@ import numpy as np
 
 import background
 import controls
-import mainmenu
+import ingame
 import loadgame
+import mainmenu
+import medals
 import missions
 import players
 import screens
@@ -79,6 +81,7 @@ def main():
     photos = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", players.SOURCES, players.SHAPES)
     maps = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", missions.SOURCES, missions.SHAPES)
     saves = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", loadgame.SOURCES)
+    board = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", medals.SOURCES, medals.SHAPES)
     step("Cleaning and widening the background")
     wide = background.widen(background.clean(frames))
     import torch
@@ -100,6 +103,8 @@ def main():
         for name in screens.SCREENS:
             step(f"Drawing {name}")
             screens.write_pack(tmp, name)
+        step("Drawing the menu of the missions")
+        ingame.build(tmp)
         step("Drawing main")
         mainmenu.build(args.game, tmp, models, device, step)
         controls.build(args.bin / "commandos.exe", args.game, tmp, models, device, step)
@@ -109,8 +114,10 @@ def main():
         players.build(tmp, photos["PLAYERS", 0], wide, upscale)
         step("Drawing missions")
         missions.build(tmp, maps, wide, upscale)
-        step("Drawing load")
-        loadgame.build(tmp, saves["LOADSAVE", 0], wide, upscale)
+        step("Drawing load and save")
+        loadgame.build(tmp, saves, wide, upscale)
+        step("Drawing medals")
+        medals.build(tmp, board, wide, upscale)
         wait_for_the_game(step)
         for folder in Path(tmp).iterdir():
             (out / folder.name).mkdir(exist_ok=True)

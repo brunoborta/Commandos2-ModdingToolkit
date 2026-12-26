@@ -3,7 +3,8 @@ import {invoke} from '@tauri-apps/api/core'
 import {GenerateButton,type Generator} from './generate'
 
 const names:Record<string,string>={main:'Main Menu',options:'Options',sound:'Sound Options',game:'Game Options',
- controls:'Configure Controls',players:'Players Menu',missions:'Missions',load:'Load Game',confirm:'Confirmation box',notice:'Notice'}
+ controls:'Configure Controls',players:'Players Menu',missions:'Missions',load:'Load Game',medals:'Medals',ingame:'In Game Menu',
+ 'ingame-options':'Options (in a mission)','ingame-game':'Game Options (in a mission)',save:'Save Game',confirm:'Confirmation box',notice:'Notice'}
 
 export function HdMenus({game,generator}:{game:string,generator:Generator}){
  const [found,setFound]=useState<string[]>()

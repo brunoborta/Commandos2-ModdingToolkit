@@ -140,7 +140,40 @@ def arrow(img, cx, cy, left, hot=False):
     over(img, m, cx - s, cy - s, np.clip(g, 0, 255))
 
 
-def options(hover):
+def menu_row(img, t, y, hover):
+    """A line of text that can be clicked, on a strip of light paper when lit"""
+    if hover:
+        w, h = 335, 25
+        soft_shadow(img, CX - w, y - h, CX + w, y + h, 6, 0.55)
+        p = paper[640 : 640 + 2 * h, 1100 : 1100 + 2 * w]
+        p = (p - p.mean((0, 1))) * 1.1 + np.array((116, 146, 160), np.float32)
+        p = p * np.linspace(1.1, 0.88, 2 * h)[:, None, None]
+        e = np.ones((2 * h, 2 * w), np.float32)
+        e = np.minimum(
+            np.clip(np.minimum(np.arange(2 * w), np.arange(2 * w)[::-1]) / 70, 0, 1)[None] ** 0.8, e
+        )
+        jag = noise(2 * h, 2 * w, 2) * 0.12
+        e = np.clip(e + jag * (e < 0.98), 0, 1)
+        over(img, e, CX - w, y - h, p, 0.97)
+        for q, c in ((y - h, (34, 46, 52)), (y + h - 1, (24, 32, 36))):
+            over(img, e[:1], CX - w, q, c, 0.8)
+        write(img, t, CX, y, 26, 2, (26, 20, 14), dark=True)
+    else:
+        write(img, t, CX, y, 26, 2, (226, 218, 176))
+
+
+def mode_box(img, y, hover):
+    x0, x1, y0, y1 = CX - 204, CX + 204, y - 19, y + 19
+    soft_shadow(img, x0, y0, x1, y1, 5, 0.5)
+    rect(img, x0, y0, x1, y1, (16, 22, 25), 0.9)
+    img[y0 : y0 + 2, x0:x1] *= 0.4
+    img[y1 - 1 : y1, x0:x1] = img[y1 - 1 : y1, x0:x1] * 0.5 + np.array((60, 84, 98)) * 0.5
+    arrow(img, x0 - 20, y, True, hover)
+    arrow(img, x1 + 20, y, False, hover)
+
+
+def menu(title, hover, rows, modes=None):
+    """A column of texts. `modes`: y of the box with an arrow at each side"""
     global rng
     rng = np.random.default_rng(11)
     img = bg.copy()
@@ -148,33 +181,11 @@ def options(hover):
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     img *= (1 - 0.26 * np.exp(-((((xx - CX) / 400) ** 2 + ((yy - 530) / 250) ** 2) ** 1.5)))[..., None]
     img *= (1 - 0.22 * np.clip((np.hypot((xx - CX) / 1100, (yy - 540) / 720) - 0.62) / 0.6, 0, 1))[..., None]
-    write(img, "OPTIONS MENU", CX, 172, 48, 4, (236, 220, 198))
-    x0, x1, y0, y1 = CX - 204, CX + 204, 380, 418
-    soft_shadow(img, x0, y0, x1, y1, 5, 0.5)
-    rect(img, x0, y0, x1, y1, (16, 22, 25), 0.9)
-    img[y0 : y0 + 2, x0:x1] *= 0.4
-    img[y1 - 1 : y1, x0:x1] = img[y1 - 1 : y1, x0:x1] * 0.5 + np.array((60, 84, 98)) * 0.5
-    arrow(img, x0 - 20, 399, True, hover)
-    arrow(img, x1 + 20, 399, False, hover)
-    for t, y in ROWS:
-        if hover:
-            w, h = 335, 25
-            soft_shadow(img, CX - w, y - h, CX + w, y + h, 6, 0.55)
-            p = paper[640 : 640 + 2 * h, 1100 : 1100 + 2 * w]
-            p = (p - p.mean((0, 1))) * 1.1 + np.array((116, 146, 160), np.float32)
-            p = p * np.linspace(1.1, 0.88, 2 * h)[:, None, None]
-            e = np.ones((2 * h, 2 * w), np.float32)
-            e = np.minimum(
-                np.clip(np.minimum(np.arange(2 * w), np.arange(2 * w)[::-1]) / 70, 0, 1)[None] ** 0.8, e
-            )
-            jag = noise(2 * h, 2 * w, 2) * 0.12
-            e = np.clip(e + jag * (e < 0.98), 0, 1)
-            over(img, e, CX - w, y - h, p, 0.97)
-            for q, c in ((y - h, (34, 46, 52)), (y + h - 1, (24, 32, 36))):
-                over(img, e[:1], CX - w, q, c, 0.8)
-            write(img, t, CX, y, 26, 2, (26, 20, 14), dark=True)
-        else:
-            write(img, t, CX, y, 26, 2, (226, 218, 176))
+    write(img, title, CX, 172, 48, 4, (236, 220, 198))
+    if modes:
+        mode_box(img, modes, hover)
+    for t, y in rows:
+        menu_row(img, t, y, hover)
     img[::3] *= 0.955  # original scan-line look, at native resolution
     return np.clip(img + rng.uniform(-0.5, 0.5, img.shape), 0, 255).astype(np.uint8)
 
@@ -436,9 +447,8 @@ ENEMY_VIEW = ("RIGHT CLICK: ENEMY VIEW", 912, (274, 0, 194, 68), 0, RX + 122, "o
 VAL = (1320, 1500)
 
 
-def build(kind, hot):
-    rows = SOUND if kind == "sound" else GAME + [ENEMY_VIEW]
-    img = base("SOUND OPTIONS" if kind == "sound" else "GAME OPTIONS", 575 if kind == "sound" else 590, 330)
+def sliders(title, rows, cy):
+    img = base(title, cy, 330)
     for t, y, (ol, ot, ow, op), f, x0, k, n, v in rows:
         left(img, t, LX, y)
         tr = (ow - 2 * op - PIN) * Z
@@ -446,11 +456,39 @@ def build(kind, hot):
         if k == "onoff":
             write(img, "ON", x0 - 32 - 54, y, CAP, 2, CREAM)
             write(img, "OFF", x0 + tr + 32 + 62, y, CAP, 2, CREAM)
-    if kind == "game":
-        left(img, "PERFORMANCE TEST RESULT", LX, 330)
-        field(img, RX, 311, RX + 280, 349)
-        plate(img, CX, 438, 540, 98, "CHECK PERFORMANCE", hot)
     return img
+
+
+def build(kind, hot):
+    if kind == "sound":
+        return sliders("SOUND OPTIONS", SOUND, 575)
+    img = sliders("GAME OPTIONS", GAME + [ENEMY_VIEW], 590)
+    left(img, "PERFORMANCE TEST RESULT", LX, 330)
+    field(img, RX, 311, RX + 280, 349)
+    plate(img, CX, 438, 540, 98, "CHECK PERFORMANCE", hot)
+    return img
+
+
+def slider_layout(rows):
+    j = lambda *a: ",".join(map(str, a))
+    t = ""
+    for i, (_, y, (ol, ot, ow, op), f, x0, k, n, v) in enumerate(rows):
+        X = x0 - Z * (op + PIN // 2)
+        t += "\n[slider%d]\nto=%s\nfrom=%s\nfield=%d\n" % (
+            i,
+            j(X, y - 30, X + Z * ow, y + 30),
+            j(ol, ol + ow, ot + 15),
+            f,
+        )
+        if k == "value":
+            t += "value=" + j(VAL[0], y - 19, VAL[1], y + 19) + "\n"
+    return t
+
+
+def enemy_view_layout(row):
+    _, y, (_, _, ow, op), _, x0, *_ = row
+    X = x0 - Z * (op + PIN // 2)
+    return f"\n[enemyview]\nto={X},{y - 30},{X + Z * ow},{y + 30}\npins={x0},{x0 + Z * (ow - 2 * op - PIN)}\n"
 
 
 def write_thumb(folder, upright=False):
@@ -475,7 +513,10 @@ def write_pack(root, kind):
     os.makedirs(o, exist_ok=True)
     j = lambda *a: ",".join(map(str, a))
     for n, h in (("normal", False), ("hover", True)):
-        save(f"{o}/{n}.bmp", options(h) if kind == "options" else finish(build(kind, h)))
+        save(
+            f"{o}/{n}.bmp",
+            menu("OPTIONS MENU", h, ROWS, 399) if kind == "options" else finish(build(kind, h)),
+        )
     shutil.copyfile(FONT, o + "/font.ttf")
     shutil.copyfile(FONT.with_name("OFL.txt"), o + "/font-license.txt")
     t = "[screen]\nsize=1920,1080\n\n[text]\nfont=Stardos Stencil\nsize=27\n"
@@ -490,20 +531,9 @@ def write_pack(root, kind):
         if kind == "game":
             t += "\n[result]\nrect=" + j(RX, 312, RX + 280, 348) + "\n"
         t += write_thumb(o)
-        for i, (_, y, (ol, ot, ow, op), f, x0, k, n, v) in enumerate(SOUND if kind == "sound" else GAME):
-            X = x0 - Z * (op + PIN // 2)
-            t += "\n[slider%d]\nto=%s\nfrom=%s\nfield=%d\n" % (
-                i,
-                j(X, y - 30, X + Z * ow, y + 30),
-                j(ol, ol + ow, ot + 15),
-                f,
-            )
-            if k == "value":
-                t += "value=" + j(VAL[0], y - 19, VAL[1], y + 19) + "\n"
+        t += slider_layout(SOUND if kind == "sound" else GAME)
         if kind == "game":
-            _, y, (_, _, ow, op), _, x0, *_ = ENEMY_VIEW
-            X = x0 - Z * (op + PIN // 2)
-            t += f"\n[enemyview]\nto={X},{y - 30},{X + Z * ow},{y + 30}\npins={x0},{x0 + Z * (ow - 2 * op - PIN)}\n"
+            t += enemy_view_layout(ENEMY_VIEW)
     for i, (a, b) in enumerate(C):
         t += "\n[control%d]\nto=%s\nfrom=%s\n" % (i, j(*a), j(*b))
     Path(o, "layout.ini").write_text(t, encoding="ascii")
