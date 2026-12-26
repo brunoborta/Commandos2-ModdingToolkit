@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod generation;
 use commandos_core::{Entry, Frame, Gallery, Pack};
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{ipc::Response, State};
@@ -145,7 +146,7 @@ fn full_movie(clip: String, app: tauri::AppHandle) -> Result<[PathBuf; 4], Strin
     ];
     for path in &paths {
         if !path.is_file() {
-            return Err("Missing comparison files. See Video Remaster in README.md.".into());
+            return Err("Choose Generate movie to create the full comparison.".into());
         }
         app.asset_protocol_scope()
             .allow_file(path)
@@ -159,7 +160,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(Session::default()))
         .invoke_handler(tauri::generate_handler![
-            load, frames, pixels, available, prediction, full_movie
+            load, frames, pixels, available, prediction, full_movie, generation::generate, generation::save_png
         ])
         .run(tauri::generate_context!())
         .expect("Viewer startup failed");

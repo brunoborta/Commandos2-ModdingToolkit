@@ -32,7 +32,7 @@ def decoded(source, count):
             for i in range(count):
                 raw = decoder.stdout.read(640 * 480 * 3)
                 yield torch.frombuffer(bytearray(raw), dtype=torch.uint8).view(480, 640, 3)
-                if (i+1) % 100 == 0:
+                if (i+1) % 25 == 0:
                     print(f"{i+1}/{count}", flush=True)
             if decoder.stdout.read(1):
                 raise ValueError("Extra source frames")
@@ -54,11 +54,15 @@ def render(game, dest, clip):
         sp.run(mux + ["-c:a", "copy", str(master)], check=True)
         sp.run(mux + ["-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "128k",
                       "-movflags", "+faststart", str(player)], check=True)
+        print("Preparing original and audio comparison…", flush=True)
+        references(source, Path(work), clip, player)
         for out, codec in [(master, "wmav2"), (player, "aac")]:
             verify(out, count, (2560, 1920), codec)
+        for out in (master, player, Path(work) / f"{clip}-original.webm",
+                    Path(work) / f"{clip}-source.wav", Path(work) / f"{clip}-aac.wav"):
             out.replace(dest / out.name)
-            print(dest / out.name, flush=True)
-        references(source, dest, clip, dest / player.name)
+        print("Movies ready", flush=True)
+
 
 
 if __name__ == "__main__":

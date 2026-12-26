@@ -44,6 +44,7 @@ def predict(model, x):
             top, left = max(0, y-32), max(0, x0-32)
             tile = x[:, :, top:y+192, left:x0+192].contiguous()
             pred = model(tile)[0]
+            print(f"Tile {y//160*4+x0//160+1}/12", flush=True)
             a, b = 4*(y-top), 4*(x0-left)
             out[:, 4*y:4*y+640, 4*x0:4*x0+640] = pred[:, a:a+640, b:b+640].cpu()
     if not torch.isfinite(out).all():
@@ -60,18 +61,22 @@ def main():
     args = parser.parse_args()
     raw = subprocess.check_output([args.bin / "commandos.exe", "rgba", args.archive,
                                    "DATA/MENUS/VIDEOOPTS.GRL", "0"])
+    generate_preview(raw, args.bin, args.models, args.only)
+
+
+def generate_preview(raw, output, models, only):
     if len(raw) != 640*480*4:
         raise ValueError("Unexpected video menu dimensions")
     key = hashlib.sha256(raw).hexdigest()
-    dest = args.bin / "preview-cache" / key
+    dest = output / "preview-cache" / key
     dest.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(torch.cuda.get_device_name() if device=="cuda" else "CPU", key, flush=True)
     x = model_input(torch.frombuffer(bytearray(raw), dtype=torch.uint8).view(480,640,4)).to(device)
     for name, (filename, digest) in MODELS.items():
-        if args.only and name != args.only:
+        if only and name != only:
             continue
-        path = args.models / filename
+        path = models / filename
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"Unexpected weights for {name}")
         state = torch.load(path, map_location="cpu", weights_only=True)
