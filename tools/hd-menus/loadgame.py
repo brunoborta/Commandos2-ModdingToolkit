@@ -24,7 +24,7 @@ SAVE_LIST = 76, 222, 1844, 852
 STRIP_H, FONT_SIZE = 46, missions.FONT_SIZE
 NAME_X, DATE_X, TIME_X, SLOT_X = 110, 1240, 1480, 1814  # the last one is the right edge
 QUICKLOAD = 66, 803, 1854, 874
-START = CX, 1027, 412, 104
+START = CX, 988, 412, 104  # halfway between the box and the edge
 
 
 def remove(src):
@@ -94,7 +94,7 @@ def build_screen(root, picture, wide, upscale, paper, save):
     screens.paper = paper
     rows = SAVE_LIST if save else LIST
     cx, cy, w, h = START
-    controls = [((cx - w // 2, cy - h // 2, cx + w // 2, H), (312, 455))]
+    controls = [((cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2), (312, 455))]
     if not save:
         controls.append((QUICKLOAD, (322, 375)))
     text = players.layout((W, H), controls, FONT_SIZE)
