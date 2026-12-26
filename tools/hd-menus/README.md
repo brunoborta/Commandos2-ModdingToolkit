@@ -1,0 +1,36 @@
+# HD menus for ModernPatch
+
+Builds 1920x1080 versions of the main menu (with its moving palms), Options,
+Sound Options, Game Options and Configure Controls from an installed copy of the game, for a
+ModernPatch build with HD menu support. No game files, model weights or finished
+art are distributed here, and the game's own files are never changed.
+
+Set up the Python environment as in [AI preview](../AI-PREVIEW.md), build the
+`commandos` CLI, then run from the repository root in PowerShell:
+
+    uv pip install --python target/ai-env/Scripts/python.exe opencv-python-headless==5.1.0.95
+    gh release download v0.2.5.0 -R xinntao/Real-ESRGAN -p realesr-general-x4v3.pth -D target/models
+    gh release download v0.0 -R JingyunLiang/SwinIR -p 002_lightweightSR_DIV2K_s64w8_SwinIR-S_x4.pth -D target/models
+    $game = 'C:\Program Files (x86)\Steam\steamapps\common\Commandos 2 Men of Courage'
+    target/ai-env/Scripts/python.exe tools/hd-menus/build.py "$game"
+
+The pack goes to `Commandos2-ModernPatch\hd` in the game folder. Use --out for
+another folder and --device cpu to do without the graphics card. Delete the
+`hd` folder to return to the original menus.
+
+The build stops without writing anything if a source image or a model is not
+the expected one. Only the Steam version's art is known so far. The random
+generators have fixed seeds: on one PC the same device gives the same files,
+and CPU and CUDA results differed by at most 1 level out of 255 per channel.
+
+- `background.py` removes the lettering, extends the picture to 16:9 and
+  upscales it with two models.
+- `screens.py` draws the controls and writes the bitmaps and `layout.ini`.
+- `mainmenu.py` decodes the animated main menu, widens and upscales it, and
+  writes its frames to `anim.bin` (about 48 MB).
+- `controls.py` draws Configure Controls: a picture per commando, the key caps as
+  separate pieces and a copy of the game's default key mapping, for ModernPatch's test.
+- `build.py` runs the steps and installs the result.
+
+The lettering uses Stardos Stencil, under the SIL Open Font License
+(`fonts/OFL.txt`).

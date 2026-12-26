@@ -1,0 +1,96 @@
+"""Build the HD menu pack for ModernPatch from an installed copy of Commandos 2.
+
+Reads DATA.PCK and never changes the game's own files.
+"""
+
+import argparse
+import hashlib
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+
+import background
+import controls
+import mainmenu
+import screens
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read_frames(cli, pck):
+    frames = {}
+    for (gallery, index), digest in background.SOURCES.items():
+        name = f"DATA/MENUS/{gallery}.GRL"
+        raw = subprocess.run([cli, "rgba", pck, name, str(index)], check=True, stdout=subprocess.PIPE).stdout
+        if hashlib.sha256(raw).hexdigest() != digest:
+            sys.exit(f"{name} frame {index} differs from the Steam version; nothing was built")
+        rgba = np.frombuffer(raw, np.uint8).reshape(480, 640, 4)
+        frames[gallery, index] = rgba[..., 2::-1]
+    return frames
+
+
+def model_path(folder, name):
+    filename, digest = background.MODELS[name]
+    path = folder / filename
+    if not path.is_file():
+        sys.exit(f"Missing model {path}; see README.md")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        sys.exit(f"Unexpected contents in {path}")
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game", type=Path, help="folder with Comm2.exe and DATA.PCK")
+    parser.add_argument("--out", type=Path, help="output folder (default: <game>/Commandos2-ModernPatch/hd)")
+    parser.add_argument("--bin", type=Path, default=ROOT / "target/debug")
+    parser.add_argument("--models", type=Path, default=ROOT / "target/models")
+    parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
+    args = parser.parse_args()
+    out = args.out or args.game / "Commandos2-ModernPatch" / "hd"
+    if not args.out and not out.parent.is_dir():
+        sys.exit(f"ModernPatch is not installed in {args.game}")
+
+    start = time.perf_counter()
+
+    def step(text):
+        print(f"[{time.perf_counter() - start:5.1f}s] {text}", flush=True)
+
+    models = {name: model_path(args.models, name) for name in background.MODELS}
+    step("Reading the menu art from DATA.PCK")
+    frames = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK")
+    step("Cleaning and widening the background")
+    wide = background.widen(background.clean(frames))
+    import torch
+
+    device = args.device
+    if device == "auto":
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    predictions = {}
+    for name, path in models.items():
+        step(f"Upscaling with {name} on {device}")
+        predictions[name] = background.predict(background.load_model(path, device), wide, device)
+    screens.set_background(**predictions)
+
+    out.mkdir(parents=True, exist_ok=True)
+    # Finish every screen before replacing any, so a failure keeps the old pack.
+    with tempfile.TemporaryDirectory(dir=out, prefix=".build-") as tmp:
+        for name in screens.SCREENS:
+            step(f"Drawing {name}")
+            screens.write_pack(tmp, name)
+        step("Drawing main")
+        mainmenu.build(args.game, tmp, models, device, step)
+        controls.build(args.bin / "commandos.exe", args.game, tmp, models, device, step)
+        for name in (*screens.SCREENS, "main", "controls"):
+            (out / name).mkdir(exist_ok=True)
+            for file in (Path(tmp) / name).iterdir():
+                file.replace(out / name / file.name)
+    step(f"Done: {out}")
+
+
+if __name__ == "__main__":
+    main()
