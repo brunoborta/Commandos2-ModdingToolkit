@@ -29,7 +29,7 @@ labels and menu behavior separately. Scaling a preview does not change the game.
 ## Menu comparisons
 
 Choose a 640 × 480 layer in DATA/MENUS. Original shows its decoded pixels.
-HD scales the image at 4:3 and Compare synchronizes both views. The default
+HD scales the image at 4:3 and Compare synchronizes both views. The
 VIDEOOPTS test layer is distinct from OPTIONS.GRL, the menu shown by the
 Steam game. Use OPTIONS.GRL → Options to inspect that background.
 

@@ -11,9 +11,13 @@ type Source={generation:number,id:number,index:number}
 const label=(s:string)=>s.split('/').pop()!
 const pad=(n:number)=>String(n).padStart(2,'0')
 
-const methods:Record<string,string>={original:'Original',bicubic:'Bicubic',real:'Real-ESRGAN',swinir:'SwinIR',ultra:'UltraSharp'}
-function Picture({source,frame,thumb=false,hd=0,method='original',hash=''}:{
- source:Source,frame:Frame,thumb?:boolean,hd?:0|1080|1920|2160,method?:string,hash?:string
+const methods:Record<string,string>={original:'Original',bicubic:'Bicubic',real:'Real-ESRGAN',swinir:'SwinIR',ultra:'UltraSharp',
+ redesign:'HD redesign','redesign-hover':'HD redesign (hover)'}
+const isRedesign=(method:string)=>method.startsWith('redesign')
+// Redesigned menus are 1920 x 1080. Centre the 4:3 source in the same frame so both sides line up.
+const WIDE={width:1920,height:1080}
+function Picture({source,frame,thumb=false,hd=0,method='original',hash='',wide=false}:{
+ source:Source,frame:Frame,thumb?:boolean,hd?:0|1080|1920|2160,method?:string,hash?:string,wide?:boolean
 }){
  const ref=useRef<HTMLCanvasElement>(null)
  const [error,setError]=useState('')
@@ -26,6 +30,23 @@ function Picture({source,frame,thumb=false,hd=0,method='original',hash=''}:{
    const data=await invoke<ArrayBuffer>('pixels',{generation,id,index})
    if(!alive)return
    const raw=new ImageData(new Uint8ClampedArray(data),frame.width,frame.height)
+   if(wide){
+    const image=isRedesign(method)
+     ?await createImageBitmap(new Blob([await invoke<ArrayBuffer>('prediction',{hash,model:method})],{type:'image/png'}))
+     :await createImageBitmap(method==='original'?raw:menuPreview(raw,1080))
+    try{
+     if(!alive)return
+     el.width=WIDE.width
+     el.height=WIDE.height
+     const ctx=el.getContext('2d')!
+     const width=isRedesign(method)?WIDE.width:WIDE.height*4/3
+     ctx.imageSmoothingEnabled=method!=='original'
+     ctx.fillRect(0,0,WIDE.width,WIDE.height)
+     ctx.drawImage(image,(WIDE.width-width)/2,0,width,WIDE.height)
+     el.dataset.ready=method
+    }finally{image.close()}
+    return
+   }
    if(hd){
     const preview=menuPreview(raw,hd)
     el.width=preview.width
@@ -58,7 +79,7 @@ function Picture({source,frame,thumb=false,hd=0,method='original',hash=''}:{
   })
   observer.observe(el)
   return ()=>{alive=false;observer.disconnect()}
- },[generation,id,index,frame,thumb,hd,method,hash])
+ },[generation,id,index,frame,thumb,hd,method,hash,wide])
  return error?<span role="alert">{error}</span>:<canvas ref={ref} aria-label={frame.name}/>
 }
 
@@ -93,24 +114,27 @@ function App(){
  const key=generation+'-'+entry?.id+'-'+index
  const isVideo=!!(supported&&entry&&videoOptions(entry)&&index===0&&f.name.toUpperCase()==='VIDEOOPTS')
  useEffect(()=>{
-  if(!isVideo||!entry)return
+  if(!supported||!entry)return
   let alive=true
   async function check(id:number){
    const raw=await invoke<ArrayBuffer>('pixels',{generation,id,index})
    const digest=await crypto.subtle.digest('SHA-256',raw)
    const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
-   const models=await invoke<string[]>('available',{hash})
+   const found=await invoke<string[]>('available',{hash})
+   // The upscale compositor only knows the VIDEOOPTS label areas.
+   const models=found.filter(m=>isVideo||isRedesign(m))
    if(alive)setAi({key,hash,models})
   }
   check(entry.id).catch(e=>{if(alive)warn(String(e))})
   return ()=>{alive=false}
- },[key,isVideo])
- const cache=isVideo&&ai?.key===key?ai:undefined
+ },[key,supported,isVideo])
+ const cache=supported&&ai?.key===key?ai:undefined
  const models=cache?.models??[]
  const options=['original','bicubic',...models]
  const a=models.length&&options.includes(left)?left:'original'
  const b=models.includes(right)||right==='bicubic'?right:models[0]??'bicubic'
  const view=supported?mode:"Original"
+ const wide=view!=='Original'&&(isRedesign(b)||(view==='Compare'&&isRedesign(a)))
  const slider=view==='Compare'&&wipe&&models.length>0
  const visible=entries.filter(e=>(!menus||e.path.includes('/MENUS/'))&&e.path.toLowerCase().includes(query.toLowerCase()))
  async function load(path?:string){
@@ -120,7 +144,7 @@ function App(){
    const list=items.map((e,id)=>({...e,id})).filter(e=>/\.grl$/i.test(e.path))
    setGeneration(gen);setArchive(title);setEntries(list)
    onlyMenus(list.some(e=>e.path.includes('/MENUS/')));search('')
-   choose(list.find(videoOptions)??list[0]);setMode('Compare')
+   choose(list.find(e=>e.path.toUpperCase()==='DATA/MENUS/OPTIONS.GRL')??list.find(videoOptions)??list[0]);setMode('Compare')
    setFrames([]);select(0)
    if(!list.length)warn('This archive has no GRL images.')
   }catch(e){warn(path?String(e):'Choose DATA.PCK from your classic Commandos 2 installation.')}
@@ -170,7 +194,7 @@ function App(){
  <div className="bar">
  <code title={entry?.path}>{entry?.path??'NO ARCHIVE'}</code>
  <span className="grow"/>
- {view!=='Original'&&<select aria-label="Preview height" value={height} onChange={e=>setHeight(Number(e.target.value) as 1080|1920|2160)}>
+ {view!=='Original'&&!wide&&<select aria-label="Preview height" value={height} onChange={e=>setHeight(Number(e.target.value) as 1080|1920|2160)}>
  <option value="1080">1080p · 4:3</option><option value="1920">1920p · 4×</option><option value="2160">2160p · 4:3</option>
  </select>}
  <button aria-pressed={grid} onClick={()=>toggle(!grid)}>Grid</button>
@@ -207,7 +231,7 @@ function App(){
  <div ref={workspace} className={'workspace '+view+(slider?' wipe':'')} role="tabpanel" id="image-panel" aria-labelledby={'tab-'+view}>
  {(view==='Compare'?[false,true]:[view==='HD']).map(hd=>
  <div className="pane" key={String(hd)} style={slider?{clipPath:hd?`inset(0 0 0 ${split}%)`:`inset(0 ${100-split}% 0 0)`}:undefined}>
- {view!=='Original'&&!slider&&<div className="caption">{methods[hd?b:a]} <code>{(hd?b:a)==='original'?'640 × 480':hdSize}</code></div>}
+ {view!=='Original'&&!slider&&<div className="caption">{methods[hd?b:a]} <code>{(hd?b:a)==='original'?'640 × 480':isRedesign(hd?b:a)?'1920 × 1080':wide?'1440 × 1080':hdSize}</code></div>}
  <div className={'stage '+(grid?'grid':'')} onScroll={e=>{
   if(view!=='Compare')return
   const current=e.currentTarget
@@ -215,9 +239,9 @@ function App(){
   if(other && (current.scrollTop!==other.scrollTop||current.scrollLeft!==other.scrollLeft))
     other.scrollTo(current.scrollLeft,current.scrollTop)
  }}>
- {f&&entry?<div className={zoom?'fixed':'fit'} style={zoom?{width:f.width*zoom,height:f.height*zoom}:{}}>
- <Picture key={key+'-'+(hd?b:a)+'-'+height} source={{generation,id:entry.id,index}} frame={f}
- method={view==='Original'?'original':hd?b:a} hash={cache?.hash} hd={view==='Original'||(!hd&&a==='original')?0:height}/></div>:
+ {f&&entry?<div className={zoom?'fixed':'fit'} style={zoom?{width:wide?f.height*zoom*16/9:f.width*zoom,height:f.height*zoom}:{}}>
+ <Picture key={key+'-'+(hd?b:a)+'-'+height+'-'+wide} source={{generation,id:entry.id,index}} frame={f}
+ method={view==='Original'?'original':hd?b:a} hash={cache?.hash} wide={wide} hd={view==='Original'||(!hd&&a==='original')?0:height}/></div>:
  <div className="empty">{busy||entry?'Reading gallery…':<button className="primary" onClick={browse}>Choose a PCK file</button>}</div>}
  </div></div>)}
  {slider&&<>

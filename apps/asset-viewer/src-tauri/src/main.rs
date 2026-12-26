@@ -77,6 +77,26 @@ fn pixels(
         .map_err(|e| e.to_string())
 }
 const PREVIEWS: [&str; 3] = ["swinir", "real", "ultra"];
+// Finished 16:9 screens, as opposed to upscales of the 4:3 layer.
+const REDESIGNS: [&str; 2] = ["redesign", "redesign-hover"];
+
+fn preview_size(model: &str) -> Option<(u32, u32)> {
+    if PREVIEWS.contains(&model) {
+        Some((2560, 1920))
+    } else if REDESIGNS.contains(&model) {
+        Some((1920, 1080))
+    } else {
+        None
+    }
+}
+
+fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return None;
+    }
+    let word = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+    Some((word(16)?, word(20)?))
+}
 
 fn cache_dir(hash: &str) -> Result<PathBuf, String> {
     if hash.len() != 64 || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
@@ -90,18 +110,17 @@ fn available(hash: String) -> Result<Vec<&'static str>, String> {
     let dir = cache_dir(&hash)?;
     Ok(PREVIEWS
         .into_iter()
+        .chain(REDESIGNS)
         .filter(|model| dir.join(format!("{model}.png")).is_file())
         .collect())
 }
 #[tauri::command]
 fn prediction(hash: String, model: String) -> Result<Response, String> {
-    if !PREVIEWS.contains(&model.as_str()) {
-        return Err("Unknown model".into());
-    }
+    let (width, height) = preview_size(&model).ok_or("Unknown model")?;
     let path = cache_dir(&hash)?.join(format!("{model}.png"));
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    if bytes.get(16..24) != Some(&[0, 0, 10, 0, 0, 0, 7, 128]) {
-        return Err("Expected 2560 x 1920 PNG".into());
+    if png_size(&bytes) != Some((width, height)) {
+        return Err(format!("Expected {width} x {height} PNG"));
     }
     Ok(Response::new(bytes))
 }
@@ -144,4 +163,26 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("Viewer startup failed");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redesigns_are_widescreen_and_upscales_keep_4_3() {
+        assert_eq!(preview_size("redesign"), Some((1920, 1080)));
+        assert_eq!(preview_size("real"), Some((2560, 1920)));
+        assert_eq!(preview_size("../real"), None);
+    }
+
+    #[test]
+    fn png_size_reads_the_header_and_rejects_other_data() {
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        assert_eq!(png_size(&png), None);
+        png.extend([0, 0, 7, 128, 0, 0, 4, 56]);
+        assert_eq!(png_size(&png), Some((1920, 1080)));
+        png[0] = 0;
+        assert_eq!(png_size(&png), None);
+    }
 }
