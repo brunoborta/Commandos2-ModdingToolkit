@@ -2,8 +2,8 @@
 use std::path::{Path, PathBuf};
 use tauri::ipc::Response;
 
-const MENUS: [&str; 8] = [
-    "main", "options", "sound", "game", "controls", "players", "missions", "confirm",
+const MENUS: [&str; 9] = [
+    "main", "options", "sound", "game", "controls", "players", "missions", "confirm", "notice",
 ];
 
 fn picture(game: &Path, name: &str, hot: bool) -> Option<PathBuf> {

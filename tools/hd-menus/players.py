@@ -27,7 +27,8 @@ NAME_X, NUMBER_X = 418, 1498
 ROW_H = 54
 BAR_W = 52  # shown over the list's right end when it has more rows
 BOX_W, BOX_H = 840, 364
-BOX_BUTTONS = (("OK", 236), ("CANCEL", 604))
+CONFIRM = (("OK", 236), ("CANCEL", 604))
+NOTICE = (("OK", 420),)
 FONT_SIZE, BOX_FONT_SIZE = 42, 34
 
 
@@ -193,8 +194,8 @@ def build(root, picture, wide, upscale):
     write_files(out, [draw(hot, paper) for hot in (False, True)], text)
 
 
-def build_box(root, picture, upscale):
-    """The OK / Cancel box. Black is transparent (the rounded corners)."""
+def build_box(root, name, buttons, picture, upscale):
+    """A message box and its buttons. Black is transparent (the rounded corners)."""
     h, w = picture.shape[:2]
     general, swinir = upscale(u8(background.descan(picture)))
     big = general.astype(np.float32) * 0.6 + swinir.astype(np.float32) * 0.4
@@ -212,13 +213,13 @@ def build_box(root, picture, upscale):
         screens.rng = np.random.default_rng(11)
         img = np.zeros((H, W, 3), np.float32)
         img[y : y + BOX_H, x : x + BOX_W] = big
-        for text, cx in BOX_BUTTONS:
+        for text, cx in buttons:
             screens.plate(img, x + cx, y + 258, 250, 92, text, hot)
         img = np.maximum(screens.finish(img)[y : y + BOX_H, x : x + BOX_W], 10)
         pictures.append(np.where(inside[..., None], img, 0).astype(np.uint8))
-    controls = [((cx - 125, 212, cx + 125, 304), (1, 1)) for _, cx in BOX_BUTTONS]
+    controls = [((cx - 125, 212, cx + 125, 304), (1, 1)) for _, cx in buttons]
     text = layout((BOX_W, BOX_H), controls, BOX_FONT_SIZE)
     text += f"\n[message]\nrect=50,50,{BOX_W - 50},196\n"
-    out = Path(root, "confirm")
+    out = Path(root, name)
     out.mkdir()
     write_files(out, pictures, text)

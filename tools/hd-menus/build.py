@@ -102,7 +102,8 @@ def main():
         mainmenu.build(args.game, tmp, models, device, step)
         controls.build(args.bin / "commandos.exe", args.game, tmp, models, device, step)
         step("Drawing players")
-        players.build_box(tmp, photos["CONFIRMACION", 6], upscale)
+        for name, buttons in (("confirm", players.CONFIRM), ("notice", players.NOTICE)):
+            players.build_box(tmp, name, buttons, photos["CONFIRMACION", 6], upscale)
         players.build(tmp, photos["PLAYERS", 0], wide, upscale)
         step("Drawing missions")
         missions.build(tmp, maps, wide, upscale)
