@@ -18,15 +18,16 @@ SOURCES = {  # as in background.py
 W, H, CX = 1920, 1080, 960
 MARGIN = 107  # columns added on each side of the 640
 BUTTONS = (("DELETE", 273, (554, 121)), ("NEW", 336, (554, 149)), ("EDIT", 399, (554, 179)))
-BUTTON_X = 1322, 1662
+BUTTON_X = 1559, 1903  # over the darker bands of the picture
 ACCEPT = CX, 1027, 412, 104
-LIST = 640, 249, 1284, 789  # ten rows, like the game's list
-NAME_X, NUMBER_X = 650, 1268
-ROW_H = 46
+PANEL = 386, 222, 1534, 852
+LIST = 402, 237, 1518, 837  # ten rows, like the game's list
+NAME_X, NUMBER_X = 418, 1498
+ROW_H = 54
 BAR_W = 52  # shown over the list's right end when it has more rows
 BOX_W, BOX_H = 840, 364
 BOX_BUTTONS = (("OK", 236), ("CANCEL", 604))
-FONT_SIZE = 34
+FONT_SIZE = 42
 
 
 def clean(picture):
@@ -56,35 +57,52 @@ def clean(picture):
     return cv2.inpaint(u8(src), hole * 255, 4, cv2.INPAINT_TELEA)
 
 
-def widen(photo, paper):
-    """Let the photos fade into the paper of the options screens at both sides"""
+def smooth(k):
+    k = np.clip(k, 0, 1)
+    return k * k * (3 - 2 * k)
+
+
+def lift(picture):
+    """Undo the darkening of the game's narrow list, as the new one lies elsewhere"""
+    out = picture.astype(np.float32)
+    inside = np.concatenate([out[112:345, 176:186], out[112:345, 456:466]], 1).mean((0, 1))
+    around = np.concatenate([out[112:345, 158:168], out[112:345, 474:480]], 1).mean((0, 1))
+    out[104:352, 171:471] *= around / inside
+    frame = np.zeros((480, 640), np.uint8)
+    cv2.rectangle(frame, (171, 104), (471, 352), 255, 5)
+    return cv2.inpaint(u8(out), frame, 3, cv2.INPAINT_TELEA)
+
+
+def spread(photo, paper):
+    """Move the photos of each side to the edges of the 16:9 screen, the emblem with them.
+    The gaps this leaves are around the middle, mostly behind the list."""
     h, w = paper.shape[:2]
-    paper, photo = paper.astype(np.float32), photo.astype(np.float32)
-
-    def toned(like):
-        return (paper - paper.mean((0, 1))) * (like.std() / paper.std()) * 0.9 + like.mean((0, 1))
-
-    left, right = toned(photo[:, 12:120]), toned(photo[:, 520:628])
-    out = np.pad(photo, ((0, 0), (MARGIN, MARGIN), (0, 0)), "edge")
+    photo, paper = lift(photo).astype(np.float32), paper.astype(np.float32)
     x, y = np.arange(w, dtype=np.float32)[None], np.arange(h, dtype=np.float32)[:, None]
     noise = np.random.default_rng(5).standard_normal((h, w)).astype(np.float32)
     noise = cv2.GaussianBlur(noise, (0, 0), 9)
-    noise /= noise.std()
-    # At the bottom right the photos end earlier: the paper has the emblem in its corner.
-    edge = MARGIN + 630 - np.clip((y - 325) / 40, 0, 1) * 108
-    for paper_side, k in (
-        (left, (x + noise * 3 - (MARGIN + 5)) / 16),
-        (right, (edge - x + noise * 5) / 30),
+    noise *= 4 / noise.std()
+    low = smooth((y - 88) / 24)  # 0 beside the title, 1 beside the list
+
+    # Upside down below the title: the plain part of the paper is its upper one.
+    grain = np.where(y[..., None] < 240, paper, paper[::-1]) - paper.mean((0, 1))
+    title, ground = photo[14:100, 470:512].mean((0, 1)) * 0.75, photo[360:460, 440:505].mean((0, 1))
+    out = grain * 0.8 + title * (1 - low[..., None]) + ground * low[..., None]
+    for shift, k in (
+        (MARGIN, smooth((x - 322 + noise) / 40) * smooth((547 - x + noise) / 30) * smooth((y - 200) / 40)),
+        (0, smooth((165 + low * 59 - x + noise) / 35)),
+        (2 * MARGIN, smooth((x - 684 + low * 24 + noise) / 32)),
     ):
-        k = np.clip(k, 0, 1)
-        k = (k * k * (3 - 2 * k))[..., None]
-        out = out * k + paper_side * (1 - k)
+        moved = np.zeros_like(out)
+        moved[:, shift : shift + 640] = photo
+        out += (moved - out) * k[..., None]
     return u8(out)
 
 
 def strip(paper, w, h, tone):
     """A piece of light paper, as behind the lit buttons"""
-    p = paper[640 : 640 + h, 1100 : 1100 + w]
+    x = min(1100, W - 60 - w)  # not the torn edge
+    p = paper[640 : 640 + h, x : x + w]
     p = (p - p.mean((0, 1))) * 1.1 + np.array(tone, np.float32)
     return p * np.linspace(1.1, 0.88, h)[:, None, None]
 
@@ -127,6 +145,8 @@ def draw(hot, paper):
     corner = np.clip((np.hypot((xx - CX) / 1100, (yy - 540) / 720) - 0.62) / 0.6, 0, 1)
     img *= (1 - 0.22 * corner)[..., None]
     img *= (1 - 0.35 * np.exp(-((((xx - CX) / 470) ** 2 + ((yy - 124) / 60) ** 2) ** 1.5)))[..., None]
+    screens.soft_shadow(img, *PANEL, 4, 0.5, off=0)
+    screens.rect(img, *PANEL, (16, 21, 24), 0.66)
     screens.write(img, "PLAYERS MENU", CX, 124, 54, 5, (236, 220, 198))
     for text, y, _ in BUTTONS:
         button(img, y, text, hot, paper)
@@ -153,7 +173,7 @@ def layout(size, controls):
 def build(root, picture, wide, upscale):
     """`wide` is the 16:9 paper before upscaling. Replaces the background in `screens`."""
     paper = screens.bg
-    screens.set_background(*upscale(widen(clean(picture), wide)))
+    screens.set_background(*upscale(spread(clean(picture), wide)))
     screens.paper = paper  # plain paper for the lit buttons, without bits of the photos
     x0, x1 = BUTTON_X
     cx, cy, w, h = ACCEPT

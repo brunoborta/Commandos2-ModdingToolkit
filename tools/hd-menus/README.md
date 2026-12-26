@@ -31,7 +31,7 @@ and CPU and CUDA results differed by at most 1 level out of 255 per channel.
   writes its frames to `anim.bin` (about 48 MB).
 - `controls.py` draws Configure Controls: a picture per commando, the key caps as
   separate pieces and a copy of the game's default key mapping, for ModernPatch's test.
-- `players.py` lets the Players Menu's photos fade into the same paper at both sides
+- `players.py` moves the Players Menu's photos to the screen's edges, around a wide list,
   and draws the confirmation box, which ModernPatch shows over any HD menu.
 - `build.py` runs the steps and installs the result.
 
