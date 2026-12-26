@@ -16,6 +16,7 @@ import numpy as np
 import background
 import controls
 import mainmenu
+import loadgame
 import missions
 import players
 import screens
@@ -77,6 +78,7 @@ def main():
     frames = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", background.SOURCES)
     photos = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", players.SOURCES, players.SHAPES)
     maps = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", missions.SOURCES, missions.SHAPES)
+    saves = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", loadgame.SOURCES)
     step("Cleaning and widening the background")
     wide = background.widen(background.clean(frames))
     import torch
@@ -107,11 +109,13 @@ def main():
         players.build(tmp, photos["PLAYERS", 0], wide, upscale)
         step("Drawing missions")
         missions.build(tmp, maps, wide, upscale)
+        step("Drawing load")
+        loadgame.build(tmp, saves["LOADSAVE", 0], wide, upscale)
         wait_for_the_game(step)
-        for name in (*screens.SCREENS, "main", "controls", "confirm", "players", "missions"):
-            (out / name).mkdir(exist_ok=True)
-            for file in (Path(tmp) / name).iterdir():
-                file.replace(out / name / file.name)
+        for folder in Path(tmp).iterdir():
+            (out / folder.name).mkdir(exist_ok=True)
+            for file in folder.iterdir():
+                file.replace(out / folder.name / file.name)
     step(f"Done: {out}")
 
 

@@ -1,7 +1,7 @@
 # HD menus for ModernPatch
 
 Builds 1920x1080 versions of the main menu (with its moving palms), Options,
-Sound Options, Game Options, Configure Controls, Missions and the Players Menu, with
+Sound Options, Game Options, Configure Controls, Missions, Load Game and the Players Menu, with
 its message boxes, from an installed copy of the game, for a ModernPatch build
 with HD menu support. No game files, model weights or finished art are
 distributed here, and the game's own files are never changed.
@@ -46,6 +46,7 @@ and CPU and CUDA results differed by at most 1 level out of 255 per channel.
 - `players.py` moves the Players Menu's photos to the screen's edges, around a wide list,
   and draws the message boxes, which ModernPatch shows over any HD menu.
 - `missions.py` stretches the Missions map around a wide list and cuts out the insignias of the ranks.
+- `loadgame.py` widens the Load Game screen around its emblem.
 - `videos.py` upscales the videos with the chosen process, by default AnimeVideo v3 and
   plain enlarging for the two with wartime footage, and encodes them as WMV 8 with the original sound.
 - `build.py` runs the steps and installs the result.
