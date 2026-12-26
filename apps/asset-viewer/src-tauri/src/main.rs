@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod generation;
 mod menus;
+mod videos;
 use commandos_core::{Entry, Frame, Gallery, Pack};
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{ipc::Response, State};
@@ -127,35 +128,6 @@ fn prediction(hash: String, model: String) -> Result<Response, String> {
     Ok(Response::new(bytes))
 }
 
-#[tauri::command]
-fn full_movie(clip: String, app: tauri::AppHandle) -> Result<[PathBuf; 4], String> {
-    use tauri::Manager;
-    let method = match clip.as_str() {
-        "pyro" => "anime",
-        "history" => "bicubic",
-        _ => return Err("Unknown clip".into()),
-    };
-    let dir = std::env::current_exe()
-        .map_err(|e| e.to_string())?
-        .with_file_name("video-cache")
-        .join("full");
-    let paths = [
-        dir.join(format!("{clip}-original.webm")),
-        dir.join(format!("{clip}-{method}.mp4")),
-        dir.join(format!("{clip}-source.wav")),
-        dir.join(format!("{clip}-aac.wav")),
-    ];
-    for path in &paths {
-        if !path.is_file() {
-            return Err("Choose Generate movie to create the full comparison.".into());
-        }
-        app.asset_protocol_scope()
-            .allow_file(path)
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(paths)
-}
-
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -166,11 +138,14 @@ fn main() {
             pixels,
             available,
             prediction,
-            full_movie,
             generation::generate,
+            generation::stop,
             generation::save_png,
             menus::hd_menus,
-            menus::hd_menu
+            menus::hd_menu,
+            videos::videos,
+            videos::live_frame,
+            videos::video_files
         ])
         .run(tauri::generate_context!())
         .expect("Viewer startup failed");

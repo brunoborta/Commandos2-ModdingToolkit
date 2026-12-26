@@ -1,4 +1,4 @@
-use crate::{Session, PREVIEWS};
+use crate::{videos::VideoJob, Session, PREVIEWS};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -52,6 +52,27 @@ pub async fn save_png(
 }
 
 static WORKER: Mutex<()> = Mutex::new(());
+// The process at work, for Stop.
+static CHILD: Mutex<Option<u32>> = Mutex::new(None);
+
+#[tauri::command]
+pub fn stop() -> Result<(), String> {
+    let child = CHILD.lock().unwrap();
+    let Some(id) = *child else { return Ok(()) };
+    // With the FFmpeg and Python it started.
+    let mut cmd = Command::new("taskkill.exe");
+    cmd.args(["/T", "/F", "/PID", &id.to_string()]);
+    hide_console(&mut cmd);
+    cmd.output().map(|_| ()).map_err(|e| e.to_string())
+}
+
+fn hide_console(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+}
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -62,11 +83,7 @@ fn root() -> PathBuf {
 }
 
 fn run(mut cmd: Command, input: Option<Vec<u8>>, progress: &Channel<String>) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000);
-    }
+    hide_console(&mut cmd);
     let mut child = cmd
         .current_dir(root())
         .stdin(if input.is_some() {
@@ -78,6 +95,7 @@ fn run(mut cmd: Command, input: Option<Vec<u8>>, progress: &Channel<String>) -> 
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Cannot start {}. {e}", cmd.get_program().to_string_lossy()))?;
+    *CHILD.lock().unwrap() = Some(child.id());
     let mut errors = child.stderr.take().unwrap();
     let reader = std::thread::spawn(move || {
         let mut bytes = Vec::new();
@@ -91,7 +109,11 @@ fn run(mut cmd: Command, input: Option<Vec<u8>>, progress: &Channel<String>) -> 
     {
         let _ = progress.send(line);
     }
-    let status = child.wait().map_err(|e| e.to_string())?;
+    let status = {
+        let mut running = CHILD.lock().unwrap();
+        *running = None;
+        child.wait().map_err(|e| e.to_string())?
+    };
     let log = reader.join().unwrap_or_default();
     if !status.success() {
         let lines: Vec<_> = log.lines().collect();
@@ -112,6 +134,7 @@ pub async fn generate(
     job: String,
     game: Option<PathBuf>,
     source: Option<[usize; 3]>,
+    video: Option<VideoJob>,
     setup: bool,
     progress: Channel<String>,
 ) -> Result<(), String> {
@@ -151,13 +174,13 @@ pub async fn generate(
             }
             None
         } else {
-            let file = match job.as_str() {
-                "pyro" | "videos" => "DATARO.pop",
-                "history" => "DATALE00.pop",
+            let file = match (job.as_str(), &video) {
+                ("videos", _) => "DATARO.pop".into(),
+                ("video", Some(video)) if video.known() => format!("{}.pop", video.name),
                 _ => return Err("Unknown render".into()),
             };
             let dir = game.as_ref().ok_or("Choose your game folder")?;
-            if !dir.is_absolute() || !dir.join("DATA/WOFIP").join(file).is_file() {
+            if !dir.is_absolute() || !dir.join("DATA/WOFIP").join(&file).is_file() {
                 return Err(format!(
                     "Select the Commandos 2 folder containing DATA/WOFIP/{file}."
                 ));
@@ -174,6 +197,9 @@ pub async fn generate(
                 .arg(&script)
                 .arg(&job)
                 .arg("--setup");
+            if let Some(video) = &video {
+                cmd.args(["--process", &video.process]);
+            }
             run(cmd, None, &progress)?;
         }
         if !python.is_file() {
@@ -189,6 +215,11 @@ pub async fn generate(
             .arg(bin);
         if let Some(dir) = game {
             cmd.arg("--game").arg(dir);
+        }
+        if let Some(video) = &video {
+            cmd.args(["--video", &video.name]);
+            cmd.args(["--process", &video.process]);
+            cmd.args(["--mode", &video.mode]);
         }
         run(cmd, input, &progress)
     })

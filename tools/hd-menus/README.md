@@ -21,13 +21,14 @@ another folder and --device cpu to do without the graphics card. Delete the
 `hd` folder to return to the original menus.
 
 The videos are a separate step, which needs FFmpeg on PATH, an NVIDIA card and
-the AnimeVideo v3 model (Install all 16 in the game, in the viewer's Video Remaster tab):
+the AnimeVideo v3 model (Render and install all 16, in the viewer's Video Remaster tab):
 
     gh release download v0.2.5.0 -R xinntao/Real-ESRGAN -p realesr-animevideov3.pth -D target/models
     target/ai-env/Scripts/python.exe tools/hd-menus/videos.py "$game"
 
 They go to `Commandos2-ModernPatch\hd\videos`: 1440x1080 for the 4:3 ones and
-1920x720 for the mission scenes, which are wide. Add `--only DATARO` for a single one.
+1920x720 for the mission scenes, which are wide. Add `--only DATARO` for a single one
+and `--process` for bicubic, anime, general or real; `processes.json` keeps the choice.
 Delete that folder to return to the original videos.
 
 The build stops without writing anything if a source image or a model is not
@@ -45,8 +46,8 @@ and CPU and CUDA results differed by at most 1 level out of 255 per channel.
 - `players.py` moves the Players Menu's photos to the screen's edges, around a wide list,
   and draws the confirmation box, which ModernPatch shows over any HD menu.
 - `missions.py` stretches the Missions map around a wide list and cuts out the insignias of the ranks.
-- `videos.py` upscales the rendered videos with AnimeVideo v3, enlarges the two with
-  wartime footage without it, and encodes them as WMV 8 with the original sound.
+- `videos.py` upscales the videos with the chosen process, by default AnimeVideo v3 and
+  plain enlarging for the two with wartime footage, and encodes them as WMV 8 with the original sound.
 - `build.py` runs the steps and installs the result.
 
 The lettering uses Stardos Stencil, under the SIL Open Font License

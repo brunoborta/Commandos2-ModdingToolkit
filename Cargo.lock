@@ -43,6 +43,7 @@ name = "asset-viewer"
 version = "0.1.0"
 dependencies = [
  "commandos-core",
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

@@ -33,11 +33,8 @@ Each tab generates its own files, with the progress next to the button:
 
 - Assets: Generate preview upscales the selected 640 × 480 menu layer with the
   chosen model. Save PNG exports the picture on screen.
-- Video Remaster: Generate movie renders the selected opening movie. It needs
-  FFmpeg on PATH, and Pyro Studios also needs an NVIDIA card.
-  Install all 16 in the game renders every video of the game, the mission scenes
-  included, and installs them for a ModernPatch build with HD videos. It needs
-  FFmpeg and an NVIDIA card, takes about 3 minutes and waits for the game to be closed.
+- Video Remaster: renders any of the game's 16 videos with the process you choose
+  and installs it in the game. See [Video Remaster](#video-remaster).
 - HD Menus: Generate all menus builds every redesigned screen and installs them
   in Commandos2-ModernPatch\hd, for a ModernPatch build with HD menus. It takes
   about 3 minutes on an RTX 4070 Ti and waits for the game to be closed.
@@ -96,35 +93,36 @@ subset have not been compared pixel by pixel.
 
 ## Video Remaster
 
-Select Pyro Studios or Summer 1940. The left side shows the complete
-640x480 source and the right side shows the 2560x1920 render. Drag the
-divider or use the buttons above the picture to isolate either side.
-Playback, seeking, frame steps and fullscreen apply to the pair.
+Select one of the 16 videos and a process:
 
-The audio buttons below the timeline switch independently of the picture.
-Original plays the WMA decoded from the Steam POP. MP4 plays the decoded
-AAC from the render. Both use a shared Web Audio clock and volume setting.
-The MKV master retains the WMA packets without re-encoding.
+- Enlarge only: no AI. The default for the two with wartime footage.
+- AnimeVideo v3: clean outlines, a little drawn. The default for the others.
+- Real-ESRGAN general v3: keeps more of the texture, about as fast.
+- Real-ESRGAN x4plus: the most detail and about 10 times slower. It handles each
+  frame on its own, so look for flicker while it plays.
 
-### Generate local files
+Try 5 seconds renders a piece from the middle and Render whole video all of it, while
+the picture shows the frames as they are made. Then drag the divider to compare with the
+original, or with another process, during playback, frame steps or fullscreen. The right
+side is made from the very file for the game: 1440x1080, or 1920x720 for the wide
+mission scenes. A sample's sound is encoded again. The whole video keeps the original's.
 
-Use FFmpeg with libx264 and libvpx-vp9 and the CUDA environment in
-[AI preview](tools/AI-PREVIEW.md). Only the following model is needed
-for the full movies. From the repository root in PowerShell run
+Install in the game copies the whole render to Commandos2-ModernPatch\hd\videos, for a
+ModernPatch build with HD videos, and waits for the game to be closed. The tags in the
+list are the processes of the installed ones. Render and install all 16 repeats those,
+or the defaults, and takes about 3 minutes with the defaults on an RTX 4070 Ti. Delete
+that folder to return to the original videos, which are never changed.
 
-    gh release download v0.2.5.0 -R xinntao/Real-ESRGAN -p realesr-animevideov3.pth -D target/models
+It needs FFmpeg with libx264 on PATH and, except for Enlarge only, an NVIDIA card.
+Renders stay in video-cache beside the executable. The command line is in
+[HD menus](tools/hd-menus/README.md).
+
+### Masters of the two openings
+
+tools/render_intros.py makes 2560x1920 masters of Pyro Studios and Summer 1940 in MKV,
+with the original WMA packets, and in MP4, outside the viewer. From the repository root:
+
     $game = 'C:\Program Files (x86)\Steam\steamapps\common\Commandos 2 Men of Courage'
     target/ai-env/Scripts/python.exe tools/render_intros.py "$game"
 
-For existing renders, generate just the comparison files with
-
-    target/ai-env/Scripts/python.exe tools/movie_references.py "$game"
-
-Use --bin target/release for the release viewer. Files go to video-cache/full
-beside the executable. Rendering supports --only pyro or --only history.
-The Steam inputs under DATA/WOFIP are DATARO.pop (400 frames, AnimeVideo v3)
-and DATALE00.pop (2225 frames, bicubic). Both retain 25 fps and 4:3.
-The source references use lossless VP9. The 32-bit float WAVs allow
-instant switching. The original reference includes 2051 samples of leading
-silence at 22050 Hz for the first decoded WMA timestamp in these two files.
-No game files are modified.
+Files go to video-cache/full. No game files are modified.

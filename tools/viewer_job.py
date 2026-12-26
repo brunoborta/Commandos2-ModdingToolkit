@@ -14,28 +14,28 @@ PYTHON = ENV / "Scripts/python.exe"
 RELEASES = "https://github.com/xinntao/Real-ESRGAN/releases/download/"
 URLS = {
     "real": RELEASES + "v0.1.0/RealESRGAN_x4plus.pth",
-    "pyro": RELEASES + "v0.2.5.0/realesr-animevideov3.pth",
+    "anime": RELEASES + "v0.2.5.0/realesr-animevideov3.pth",
     "general": RELEASES + "v0.2.5.0/realesr-general-x4v3.pth",
     "swinir": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/002_lightweightSR_DIV2K_s64w8_SwinIR-S_x4.pth",
     "ultra": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
 }
 
 
-def models(job):
+def models(job, process=None):
     """The entries of URLS that a job needs"""
-    if job in ("menus", "videos"):
-        return ["general", "swinir"] if job == "menus" else ["pyro"]
-    return [job] if job in URLS else []
+    if job == "video":
+        return [process] if process in URLS else []
+    return {"menus": ["general", "swinir"], "videos": ["anime", "general", "real"]}.get(job, [job])
 
 
 def weights(job):
     from preview_video import WEIGHTS
     from preview_ai import MODELS
-    filename, digest = WEIGHTS["anime"] if job == "pyro" else WEIGHTS.get(job) or MODELS[job]
+    filename, digest = WEIGHTS.get(job) or MODELS[job]
     return ROOT / "target/models" / filename, digest
 
 
-def install(job):
+def install(job, process):
     if not PYTHON.is_file():
         print("Creating an isolated Python environment…")
         sp.run([sys.executable, "-m", "venv", str(ENV)], check=True)
@@ -45,10 +45,11 @@ def install(job):
     sp.run(pip + ["torch==2.8.0", "torchvision==0.23.0",
                   "--index-url", "https://download.pytorch.org/whl/cu128"], check=True)
     sp.run(pip + ["spandrel==0.4.2"], check=True)
-    if job in ("menus", "videos"):
+    if job in ("menus", "video", "videos"):
         sp.run(pip + ["opencv-python-headless==5.1.0.95"], check=True)
-    if models(job):
-        sp.run([str(PYTHON), "-E", "-s", "-u", "-X", "utf8", __file__, job, "--weights"], check=True)
+    if models(job, process):
+        extra = ["--process", process] if process else []
+        sp.run([str(PYTHON), "-E", "-s", "-u", "-X", "utf8", __file__, job, "--weights", *extra], check=True)
 
 
 def download(job):
@@ -68,39 +69,42 @@ def download(job):
 
 def generate(args):
     print("Checking requirements…")
-    movie = args.job in ("pyro", "history", "videos")
-    if movie:
+    movie = args.job in ("video", "videos")
+    copying = args.mode == "install"
+    if movie and not copying:
         for tool in ("ffmpeg", "ffprobe"):
             if not shutil.which(tool):
                 raise RuntimeError(f"Install FFmpeg with {tool} on PATH and restart the viewer.")
         encoders = sp.check_output(["ffmpeg", "-hide_banner", "-encoders"])
-        for codec in (b"wmv2",) if args.job == "videos" else (b"libx264", b"libvpx-vp9", b"aac"):
+        for codec in (b"wmv2", b"libx264"):
             if codec not in encoders:
                 raise RuntimeError("FFmpeg needs " + codec.decode())
-    if not all(weights(model)[0].is_file() for model in models(args.job)):
+    if not all(weights(model)[0].is_file() for model in models(args.job, args.process)):
         raise RuntimeError("Missing model. Enable Install requirements and retry.")
-    if movie:
-        if args.job != "history":
-            import torch
-            if not torch.cuda.is_available():
-                raise RuntimeError("AnimeVideo v3 requires a CUDA-enabled NVIDIA GPU.")
-    if args.job in ("menus", "videos"):
+    if movie and not copying and args.process != "bicubic":
+        import torch
+        if not torch.cuda.is_available():
+            raise RuntimeError("This process requires a CUDA-enabled NVIDIA GPU.")
+    if args.job == "menus" or movie:
         script = ROOT / "tools/hd-menus" / ("build.py" if args.job == "menus" else "videos.py")
         cmd = [sys.executable, "-E", "-s", "-u", "-X", "utf8", script, args.game]
-        sys.exit(sp.run(cmd + (["--bin", args.bin] if args.job == "menus" else [])).returncode)
-    if movie:
-        from render_intros import render
-        print("Preparing movie…")
-        render(args.game, args.bin / "video-cache/full", args.job)
-    else:
-        from preview_ai import generate_preview
-        print("Loading selected image and model…")
-        generate_preview(sys.stdin.buffer.read(), args.bin, ROOT / "target/models", args.job)
+        if args.job == "menus":
+            cmd += ["--bin", args.bin]
+        if args.job == "video":
+            cmd += ["--cache", args.bin / "video-cache", "--only", args.video]
+            cmd += ["--process", args.process, "--mode", args.mode]
+        sys.exit(sp.run(cmd).returncode)
+    from preview_ai import generate_preview
+    print("Loading selected image and model…")
+    generate_preview(sys.stdin.buffer.read(), args.bin, ROOT / "target/models", args.job)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("job", choices=["real", "swinir", "ultra", "pyro", "history", "menus", "videos"])
+    parser.add_argument("job", choices=["real", "swinir", "ultra", "menus", "video", "videos"])
+    parser.add_argument("--video")
+    parser.add_argument("--process")
+    parser.add_argument("--mode")
     parser.add_argument("--setup", action="store_true")
     parser.add_argument("--weights", action="store_true")
     parser.add_argument("--bin", type=Path)
@@ -108,9 +112,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         if args.setup:
-            install(args.job)
+            install(args.job, args.process)
         elif args.weights:
-            for model in models(args.job):
+            for model in models(args.job, args.process):
                 download(model)
         else:
             generate(args)
