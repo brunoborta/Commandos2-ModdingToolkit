@@ -1,8 +1,8 @@
 # HD menus for ModernPatch
 
 Builds 1920x1080 versions of the main menu (with its moving palms), Options,
-Sound Options, Game Options, Configure Controls and the Players Menu, with its
-confirmation box, from an installed copy of the game, for a ModernPatch build
+Sound Options, Game Options, Configure Controls, Missions and the Players Menu, with
+its confirmation box, from an installed copy of the game, for a ModernPatch build
 with HD menu support. No game files, model weights or finished art are
 distributed here, and the game's own files are never changed.
 
@@ -33,6 +33,7 @@ and CPU and CUDA results differed by at most 1 level out of 255 per channel.
   separate pieces and a copy of the game's default key mapping, for ModernPatch's test.
 - `players.py` moves the Players Menu's photos to the screen's edges, around a wide list,
   and draws the confirmation box, which ModernPatch shows over any HD menu.
+- `missions.py` stretches the Missions map around a wide list and cuts out the insignias of the ranks.
 - `build.py` runs the steps and installs the result.
 
 The lettering uses Stardos Stencil, under the SIL Open Font License

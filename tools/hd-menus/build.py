@@ -16,21 +16,21 @@ import numpy as np
 import background
 import controls
 import mainmenu
+import missions
 import players
 import screens
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def read_frames(cli, pck, sources):
+def read_frames(cli, pck, sources, shapes={}):
     frames = {}
     for (gallery, index), digest in sources.items():
         name = f"DATA/MENUS/{gallery}.GRL"
         raw = subprocess.run([cli, "rgba", pck, name, str(index)], check=True, stdout=subprocess.PIPE).stdout
         if hashlib.sha256(raw).hexdigest() != digest:
             sys.exit(f"{name} frame {index} differs from the Steam version; nothing was built")
-        size = (162, 373, 4) if gallery == "CONFIRMACION" else (480, 640, 4)
-        rgba = np.frombuffer(raw, np.uint8).reshape(size)
+        rgba = np.frombuffer(raw, np.uint8).reshape(*shapes.get((gallery, index), (480, 640)), 4)
         frames[gallery, index] = rgba[..., 2::-1]
     return frames
 
@@ -65,7 +65,8 @@ def main():
     models = {name: model_path(args.models, name) for name in background.MODELS}
     step("Reading the menu art from DATA.PCK")
     frames = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", background.SOURCES)
-    photos = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", players.SOURCES)
+    photos = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", players.SOURCES, players.SHAPES)
+    maps = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", missions.SOURCES, missions.SHAPES)
     step("Cleaning and widening the background")
     wide = background.widen(background.clean(frames))
     import torch
@@ -93,7 +94,9 @@ def main():
         step("Drawing players")
         players.build_box(tmp, photos["CONFIRMACION", 6], upscale)
         players.build(tmp, photos["PLAYERS", 0], wide, upscale)
-        for name in (*screens.SCREENS, "main", "controls", "confirm", "players"):
+        step("Drawing missions")
+        missions.build(tmp, maps, wide, upscale)
+        for name in (*screens.SCREENS, "main", "controls", "confirm", "players", "missions"):
             (out / name).mkdir(exist_ok=True)
             for file in (Path(tmp) / name).iterdir():
                 file.replace(out / name / file.name)

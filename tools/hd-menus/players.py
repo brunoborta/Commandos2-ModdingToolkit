@@ -19,6 +19,7 @@ W, H, CX = 1920, 1080, 960
 MARGIN = 107  # columns added on each side of the 640
 BUTTONS = (("DELETE", 273, (554, 121)), ("NEW", 336, (554, 149)), ("EDIT", 399, (554, 179)))
 BUTTON_X = 1559, 1903  # over the darker bands of the picture
+SHAPES = {("CONFIRMACION", 6): (162, 373)}
 ACCEPT = CX, 1027, 412, 104
 PANEL = 386, 222, 1534, 852
 LIST = 402, 237, 1518, 837  # ten rows, like the game's list
@@ -27,7 +28,7 @@ ROW_H = 54
 BAR_W = 52  # shown over the list's right end when it has more rows
 BOX_W, BOX_H = 840, 364
 BOX_BUTTONS = (("OK", 236), ("CANCEL", 604))
-FONT_SIZE = 42
+FONT_SIZE, BOX_FONT_SIZE = 42, 34
 
 
 def clean(picture):
@@ -119,9 +120,9 @@ def button(img, y, text, hot, paper):
         screens.write(img, text, (x0 + x1) // 2, y, 24, 2, CREAM)
 
 
-def scroll_bar(hot):
+def scroll_bar(hot, h=LIST[3] - LIST[1]):
     """The two arrows and the rail between them: colour, then coverage"""
-    h, half = LIST[3] - LIST[1], BAR_W // 2
+    half = BAR_W // 2
     sheets = []
     # Drawn on black and on white, to tell the coverage of the shadows from the colours.
     for ground in (0, 255):
@@ -162,9 +163,9 @@ def write_files(out, pictures, text):
     (out / "layout.ini").write_text(text, encoding="ascii")
 
 
-def layout(size, controls):
+def layout(size, controls, font_size=FONT_SIZE):
     j = lambda a: ",".join(map(str, a))
-    text = f"[screen]\nsize={j(size)}\n\n[text]\nfont=Stardos Stencil\nsize={FONT_SIZE}\n"
+    text = f"[screen]\nsize={j(size)}\n\n[text]\nfont=Stardos Stencil\nsize={font_size}\n"
     for i, (to, source) in enumerate(controls):
         text += f"\n[control{i}]\nto={j(to)}\nfrom={j(source)}\n"
     return text
@@ -215,7 +216,8 @@ def build_box(root, picture, upscale):
             screens.plate(img, x + cx, y + 258, 250, 92, text, hot)
         img = np.maximum(screens.finish(img)[y : y + BOX_H, x : x + BOX_W], 10)
         pictures.append(np.where(inside[..., None], img, 0).astype(np.uint8))
-    text = layout((BOX_W, BOX_H), [((cx - 125, 212, cx + 125, 304), (1, 1)) for _, cx in BOX_BUTTONS])
+    controls = [((cx - 125, 212, cx + 125, 304), (1, 1)) for _, cx in BOX_BUTTONS]
+    text = layout((BOX_W, BOX_H), controls, BOX_FONT_SIZE)
     text += f"\n[message]\nrect=50,50,{BOX_W - 50},196\n"
     out = Path(root, "confirm")
     out.mkdir()
