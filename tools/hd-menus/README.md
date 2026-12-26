@@ -1,9 +1,10 @@
 # HD menus for ModernPatch
 
 Builds 1920x1080 versions of the main menu (with its moving palms), Options,
-Sound Options, Game Options and Configure Controls from an installed copy of the game, for a
-ModernPatch build with HD menu support. No game files, model weights or finished
-art are distributed here, and the game's own files are never changed.
+Sound Options, Game Options, Configure Controls and the Players Menu, with its
+confirmation box, from an installed copy of the game, for a ModernPatch build
+with HD menu support. No game files, model weights or finished art are
+distributed here, and the game's own files are never changed.
 
 Set up the Python environment as in [AI preview](../AI-PREVIEW.md), build the
 `commandos` CLI, then run from the repository root in PowerShell:
@@ -30,6 +31,8 @@ and CPU and CUDA results differed by at most 1 level out of 255 per channel.
   writes its frames to `anim.bin` (about 48 MB).
 - `controls.py` draws Configure Controls: a picture per commando, the key caps as
   separate pieces and a copy of the game's default key mapping, for ModernPatch's test.
+- `players.py` lets the Players Menu's photos fade into the same paper at both sides
+  and draws the confirmation box, which ModernPatch shows over any HD menu.
 - `build.py` runs the steps and installs the result.
 
 The lettering uses Stardos Stencil, under the SIL Open Font License

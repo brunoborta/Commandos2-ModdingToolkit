@@ -1,0 +1,170 @@
+"""HD Players Menu: the collage of photos on 16:9 paper, and the confirmation box."""
+
+import shutil
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+import background
+import screens
+from background import u8
+from screens import CREAM
+
+SOURCES = {  # as in background.py
+    ("PLAYERS", 0): "45a0482c327c56b0b443098cd6baa8f3ab8ecdee44a7f2879389662b8e36281b",
+    ("CONFIRMACION", 6): "c9e9cdff32d23027bbbe2be42443a9931500006ce8256e69184a0b51a6494a2a",
+}
+W, H, CX = 1920, 1080, 960
+MARGIN = 107  # columns added on each side of the 640
+BUTTONS = (("DELETE", 273, (554, 121)), ("NEW", 336, (554, 149)), ("EDIT", 399, (554, 179)))
+BUTTON_X = 1322, 1662
+ACCEPT = CX, 1027, 412, 104
+LIST = 640, 249, 1284, 789  # ten rows, like the game's list
+NAME_X, NUMBER_X = 650, 1268
+BOX_W, BOX_H = 840, 364
+BOX_BUTTONS = (("OK", 236), ("CANCEL", 604))
+FONT_SIZE = 34
+
+
+def clean(picture):
+    """Remove the lettering; the new one covers most of what is filled in here"""
+    src = background.descan(picture)
+    light = src.mean(2)
+    hole = np.zeros((480, 640), np.uint8)
+
+    def ink(x0, y0, x1, y1, level, shadow):
+        m = (light[y0:y1, x0:x1] > level).astype(np.uint8)
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2)))
+        m = cv2.dilate(m, np.ones((7, 7)))
+        hole[y0:y1, x0:x1] |= m | np.roll(m, (shadow, shadow), (0, 1))
+
+    ink(150, 34, 498, 78, 135, 4)
+    for y0, y1 in ((112, 131), (140, 158), (169, 187)):
+        ink(505, y0, 602, y1, 85, 2)
+    ink(262, 454, 352, 476, 85, 2)
+    # The title's faint shadow copies are dark strokes: a closing fills them.
+    closed = cv2.morphologyEx(u8(src), cv2.MORPH_CLOSE, np.ones((13, 13)))
+    closed = cv2.GaussianBlur(closed, (0, 0), 1.5).astype(np.float32)
+    for y0, y1 in ((12, 46), (68, 92)):
+        k = np.zeros((480, 640), np.float32)
+        k[y0:y1, 160:515] = 1
+        k = cv2.GaussianBlur(k, (0, 0), 3)[..., None] * 0.9
+        src = src * (1 - k) + np.minimum(closed, src + 90) * k
+    return cv2.inpaint(u8(src), hole * 255, 4, cv2.INPAINT_TELEA)
+
+
+def widen(photo, paper):
+    """Let the photos fade into the paper of the options screens at both sides"""
+    h, w = paper.shape[:2]
+    paper, photo = paper.astype(np.float32), photo.astype(np.float32)
+
+    def toned(like):
+        return (paper - paper.mean((0, 1))) * (like.std() / paper.std()) * 0.9 + like.mean((0, 1))
+
+    left, right = toned(photo[:, 12:120]), toned(photo[:, 520:628])
+    out = np.pad(photo, ((0, 0), (MARGIN, MARGIN), (0, 0)), "edge")
+    x, y = np.arange(w, dtype=np.float32)[None], np.arange(h, dtype=np.float32)[:, None]
+    noise = np.random.default_rng(5).standard_normal((h, w)).astype(np.float32)
+    noise = cv2.GaussianBlur(noise, (0, 0), 9)
+    noise /= noise.std()
+    # At the bottom right the photos end earlier: the paper has the emblem in its corner.
+    edge = MARGIN + 630 - np.clip((y - 325) / 40, 0, 1) * 108
+    for paper_side, k in (
+        (left, (x + noise * 3 - (MARGIN + 5)) / 16),
+        (right, (edge - x + noise * 5) / 30),
+    ):
+        k = np.clip(k, 0, 1)
+        k = (k * k * (3 - 2 * k))[..., None]
+        out = out * k + paper_side * (1 - k)
+    return u8(out)
+
+
+def button(img, y, text, hot, paper):
+    x0, x1 = BUTTON_X
+    if hot:
+        screens.soft_shadow(img, x0, y - 23, x1, y + 23, 5, 0.5)
+        p = paper[640:686, 1100 : 1100 + x1 - x0]
+        p = (p - p.mean((0, 1))) * 1.1 + np.array((116, 146, 160), np.float32)
+        p = p * np.linspace(1.1, 0.88, 46)[:, None, None]
+        screens.over(img, np.ones((46, x1 - x0), np.float32), x0, y - 23, p, 0.97)
+        screens.write(img, text, (x0 + x1) // 2, y, 24, 2, (26, 20, 14), dark=True)
+    else:
+        screens.rect(img, x0, y - 23, x1, y + 23, (18, 24, 27), 0.62)
+        screens.write(img, text, (x0 + x1) // 2, y, 24, 2, CREAM)
+
+
+def draw(hot, paper):
+    screens.rng = np.random.default_rng(11)
+    img = screens.bg.copy()
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    corner = np.clip((np.hypot((xx - CX) / 1100, (yy - 540) / 720) - 0.62) / 0.6, 0, 1)
+    img *= (1 - 0.22 * corner)[..., None]
+    img *= (1 - 0.35 * np.exp(-((((xx - CX) / 470) ** 2 + ((yy - 124) / 60) ** 2) ** 1.5)))[..., None]
+    screens.write(img, "PLAYERS MENU", CX, 124, 54, 5, (236, 220, 198))
+    for text, y, _ in BUTTONS:
+        button(img, y, text, hot, paper)
+    screens.plate(img, *ACCEPT, "ACCEPT", hot)
+    return screens.finish(img)
+
+
+def write_files(out, pictures, text):
+    for name, picture in zip(("normal", "hover"), pictures):
+        screens.save(out / f"{name}.bmp", picture)
+    shutil.copyfile(screens.FONT, out / "font.ttf")
+    shutil.copyfile(screens.FONT.with_name("OFL.txt"), out / "font-license.txt")
+    (out / "layout.ini").write_text(text, encoding="ascii")
+
+
+def layout(size, controls):
+    j = lambda a: ",".join(map(str, a))
+    text = f"[screen]\nsize={j(size)}\n\n[text]\nfont=Stardos Stencil\nsize={FONT_SIZE}\n"
+    for i, (to, source) in enumerate(controls):
+        text += f"\n[control{i}]\nto={j(to)}\nfrom={j(source)}\n"
+    return text
+
+
+def build(root, picture, wide, upscale):
+    """`wide` is the 16:9 paper before upscaling. Replaces the background in `screens`."""
+    paper = screens.bg
+    screens.set_background(*upscale(widen(clean(picture), wide)))
+    screens.paper = paper  # plain paper for the lit buttons, without bits of the photos
+    x0, x1 = BUTTON_X
+    cx, cy, w, h = ACCEPT
+    controls = [((x0, y - 23, x1, y + 23), source) for _, y, source in BUTTONS]
+    controls.append(((cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2), (308, 462)))
+    text = layout((W, H), controls)
+    text += f"\n[list]\nrect={','.join(map(str, LIST))}\nname={NAME_X}\nnumber={NUMBER_X}\n"
+    out = Path(root, "players")
+    out.mkdir()
+    write_files(out, [draw(hot, paper) for hot in (False, True)], text)
+
+
+def build_box(root, picture, upscale):
+    """The OK / Cancel box. Black is transparent (the rounded corners)."""
+    h, w = picture.shape[:2]
+    general, swinir = upscale(u8(background.descan(picture)))
+    big = general.astype(np.float32) * 0.6 + swinir.astype(np.float32) * 0.4
+    big = cv2.resize(big, (BOX_W, BOX_H), interpolation=cv2.INTER_AREA)
+    outside = np.zeros((h + 2, w + 2), np.uint8)
+    solid = (picture.max(2) > 12).astype(np.uint8)
+    for corner in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+        if not solid[corner[1], corner[0]]:
+            cv2.floodFill(solid, outside, corner, 0, flags=4 | cv2.FLOODFILL_MASK_ONLY | 255 << 8)
+    inside = 255 - outside[1:-1, 1:-1]
+    inside = cv2.resize(inside, (BOX_W, BOX_H), interpolation=cv2.INTER_CUBIC) > 127
+    x, y = (W - BOX_W) // 2, (H - BOX_H) // 2
+    pictures = []
+    for hot in (False, True):
+        screens.rng = np.random.default_rng(11)
+        img = np.zeros((H, W, 3), np.float32)
+        img[y : y + BOX_H, x : x + BOX_W] = big
+        for text, cx in BOX_BUTTONS:
+            screens.plate(img, x + cx, y + 258, 250, 92, text, hot)
+        img = np.maximum(screens.finish(img)[y : y + BOX_H, x : x + BOX_W], 10)
+        pictures.append(np.where(inside[..., None], img, 0).astype(np.uint8))
+    text = layout((BOX_W, BOX_H), [((cx - 125, 212, cx + 125, 304), (1, 1)) for _, cx in BOX_BUTTONS])
+    text += f"\n[message]\nrect=50,50,{BOX_W - 50},196\n"
+    out = Path(root, "confirm")
+    out.mkdir()
+    write_files(out, pictures, text)

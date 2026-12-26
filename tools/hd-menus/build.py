@@ -16,19 +16,21 @@ import numpy as np
 import background
 import controls
 import mainmenu
+import players
 import screens
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def read_frames(cli, pck):
+def read_frames(cli, pck, sources):
     frames = {}
-    for (gallery, index), digest in background.SOURCES.items():
+    for (gallery, index), digest in sources.items():
         name = f"DATA/MENUS/{gallery}.GRL"
         raw = subprocess.run([cli, "rgba", pck, name, str(index)], check=True, stdout=subprocess.PIPE).stdout
         if hashlib.sha256(raw).hexdigest() != digest:
             sys.exit(f"{name} frame {index} differs from the Steam version; nothing was built")
-        rgba = np.frombuffer(raw, np.uint8).reshape(480, 640, 4)
+        size = (162, 373, 4) if gallery == "CONFIRMACION" else (480, 640, 4)
+        rgba = np.frombuffer(raw, np.uint8).reshape(size)
         frames[gallery, index] = rgba[..., 2::-1]
     return frames
 
@@ -62,7 +64,8 @@ def main():
 
     models = {name: model_path(args.models, name) for name in background.MODELS}
     step("Reading the menu art from DATA.PCK")
-    frames = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK")
+    frames = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", background.SOURCES)
+    photos = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", players.SOURCES)
     step("Cleaning and widening the background")
     wide = background.widen(background.clean(frames))
     import torch
@@ -70,11 +73,13 @@ def main():
     device = args.device
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
-    predictions = {}
-    for name, path in models.items():
-        step(f"Upscaling with {name} on {device}")
-        predictions[name] = background.predict(background.load_model(path, device), wide, device)
-    screens.set_background(**predictions)
+    networks = [background.load_model(models[name], device) for name in ("general", "swinir")]
+
+    def upscale(picture):
+        return [background.predict(network, picture, device) for network in networks]
+
+    step(f"Upscaling the background on {device}")
+    screens.set_background(*upscale(wide))
 
     out.mkdir(parents=True, exist_ok=True)
     # Finish every screen before replacing any, so a failure keeps the old pack.
@@ -85,7 +90,10 @@ def main():
         step("Drawing main")
         mainmenu.build(args.game, tmp, models, device, step)
         controls.build(args.bin / "commandos.exe", args.game, tmp, models, device, step)
-        for name in (*screens.SCREENS, "main", "controls"):
+        step("Drawing players")
+        players.build_box(tmp, photos["CONFIRMACION", 6], upscale)
+        players.build(tmp, photos["PLAYERS", 0], wide, upscale)
+        for name in (*screens.SCREENS, "main", "controls", "confirm", "players"):
             (out / name).mkdir(exist_ok=True)
             for file in (Path(tmp) / name).iterdir():
                 file.replace(out / name / file.name)
