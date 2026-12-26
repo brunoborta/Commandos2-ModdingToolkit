@@ -49,9 +49,9 @@ function stretch(input:ImageData, target:number, horizontal:boolean){
 export function menuPreview(source:ImageData,height:1080|1920|2160){
  return stretch(stretch(source,height*4/3,true),height,false)
 }
-// Preserve complete label rectangles, menu rails and the surrounding edge pixels.
-// These coordinates belong only to the classic VIDEOOPTS 640x480 background.
-export function composite(ctx:CanvasRenderingContext2D, original:ImageData, base:ImageData, bitmap:ImageBitmap){
+// Preserve label colors and the surrounding edge pixels. With videoLabels also the
+// label rectangles and menu rails of the classic VIDEOOPTS 640x480 background.
+export function composite(ctx:CanvasRenderingContext2D, original:ImageData, base:ImageData, bitmap:ImageBitmap, videoLabels:boolean){
  const {width:w,height:h}=base
  ctx.imageSmoothingEnabled=true
  ctx.imageSmoothingQuality='high'
@@ -60,8 +60,8 @@ export function composite(ctx:CanvasRenderingContext2D, original:ImageData, base
  const labels=new Uint8Array(640*480)
  for(let i=0;i<labels.length;i++){
   const x=i%640,y=Math.floor(i/640)
-  if(protectedSample(original.data,4*i) || (x>=28&&x<=618&&y>=8&&y<=91)
-   || (x>=12&&x<540&&((y>=116&&y<=157)||(y>=191&&y<=230)))) labels[i]=1
+  if(protectedSample(original.data,4*i) || (videoLabels&&((x>=28&&x<=618&&y>=8&&y<=91)
+   || (x>=12&&x<540&&((y>=116&&y<=157)||(y>=191&&y<=230)))))) labels[i]=1
  }
  // A small feather outside protected areas avoids visible rectangular seams.
  const blends=labels.slice()

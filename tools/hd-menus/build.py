@@ -45,6 +45,16 @@ def model_path(folder, name):
     return path
 
 
+def wait_for_the_game(step):
+    """An open game keeps the fonts locked, which would leave the pack half replaced"""
+    asked = False
+    while b"Comm2.exe" in subprocess.check_output(["tasklist", "/FI", "IMAGENAME eq Comm2.exe", "/NH"]):
+        if not asked:
+            step("Close Commandos 2 to install the menus")
+        asked = True
+        time.sleep(2)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path, help="folder with Comm2.exe and DATA.PCK")
@@ -96,6 +106,7 @@ def main():
         players.build(tmp, photos["PLAYERS", 0], wide, upscale)
         step("Drawing missions")
         missions.build(tmp, maps, wide, upscale)
+        wait_for_the_game(step)
         for name in (*screens.SCREENS, "main", "controls", "confirm", "players", "missions"):
             (out / name).mkdir(exist_ok=True)
             for file in (Path(tmp) / name).iterdir():

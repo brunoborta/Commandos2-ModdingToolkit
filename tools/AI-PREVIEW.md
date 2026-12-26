@@ -1,8 +1,8 @@
-# Local VIDEOOPTS comparison
+# Local AI previews
 
 The optional preview uses a local cache. No game files or model weights are
-distributed here. This prototype targets frame 0 of DATA/MENUS/VIDEOOPTS.GRL
-in the tested Steam build. Use original archives from your own installation.
+distributed here. The viewer generates them for any 640 × 480 menu layer. The
+script below targets frame 0 of DATA/MENUS/VIDEOOPTS.GRL. Use original archives from your own installation.
 Review the model authors' terms before using or distributing results.
 
 From the repo root, after building both debug binaries, run in PowerShell:
@@ -28,4 +28,4 @@ native model output is 2560 × 1920. At 1080p and 2160p the viewer resamples
 to 1440 × 1080 and 2880 × 2160 respectively. Select 4× zoom and 1920p
 for pixel-level inspection. Original uses source pixels, Bicubic uses the
 existing display filter. The models infer detail and may introduce artifacts.
-Other layers retain the conventional preview.
+Only VIDEOOPTS also keeps its label areas from the source.

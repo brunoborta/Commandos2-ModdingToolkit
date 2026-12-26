@@ -12,6 +12,7 @@ Windows SDK, WebView2 and Node 24. From the repository root in PowerShell:
     npm.cmd --prefix apps/asset-viewer ci
     npm.cmd --prefix apps/asset-viewer run build
     cargo build --locked -p asset-viewer
+    cargo build --locked --bin commandos
     .\target\debug\asset-viewer.exe
 
 For a standalone optimized executable, add --release to cargo build and
@@ -26,6 +27,24 @@ The app reads the archive index and holds one gallery at a time. It displays
 individual sprites and backgrounds. The executable supplies hit boxes, live
 labels and menu behavior separately. Scaling a preview does not change the game.
 
+## Generating from the viewer
+
+Each tab generates its own files, with the progress next to the button:
+
+- Assets: Generate preview upscales the selected 640 × 480 menu layer with the
+  chosen model. Save PNG exports the picture on screen.
+- Video Remaster: Generate movie renders the selected opening movie. It needs
+  FFmpeg on PATH, and Pyro Studios also needs an NVIDIA card.
+- HD Menus: Generate all menus builds every redesigned screen and installs them
+  in Commandos2-ModernPatch\hd, for a ModernPatch build with HD menus. It takes
+  about 3 minutes on an RTX 4070 Ti and waits for the game to be closed.
+  The tab also shows the installed screens.
+
+Check Install requirements the first time to set up target/ai-env (needs Python
+3.13 on PATH) and download the models. Keep the viewer inside the checkout: it
+runs the scripts in tools. Only one render runs at a time. The scripts below
+still work on their own.
+
 ## Menu comparisons
 
 Choose a 640 × 480 layer in DATA/MENUS. Original shows its decoded pixels.
@@ -34,7 +53,7 @@ VIDEOOPTS test layer is distinct from OPTIONS.GRL, the menu shown by the
 Steam game. Use OPTIONS.GRL → Options to inspect that background.
 
 Optional [local AI previews](tools/AI-PREVIEW.md) add model selectors and
-a draggable divider for VIDEOOPTS. No weights or cached results are bundled.
+a draggable divider. No weights or cached results are bundled.
 
 ## CLI
 

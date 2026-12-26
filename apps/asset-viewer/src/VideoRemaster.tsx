@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {convertFileSrc, invoke} from '@tauri-apps/api/core'
+import {GenerateButton,type Generator} from './generate'
 
 const clips = {
  pyro: {name:'Pyro Studios', file:'DATARO.pop', method:'AnimeVideo v3', frames:400},
@@ -8,7 +9,7 @@ const clips = {
 type Clip = keyof typeof clips
 const time = (t:number) => Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 
-export function VideoRemaster(){
+export function VideoRemaster({game,generator}:{game:string,generator:Generator}){
  const [clip,select] = useState<Clip>('pyro')
  return <>
   <aside><strong>Opening movies</strong>
@@ -22,7 +23,12 @@ export function VideoRemaster(){
     <p>Switch audio independently. The MKV keeps the original WMA track. The MP4 uses AAC.</p>
    </div>
   </aside>
-  <Comparison key={clip} clip={clip}/>
+  <section className="render">
+   <div className="lab"><GenerateButton generator={generator} job={clip} label="Generate movie" game={game}/></div>
+   {/* Close the files while they are being replaced. */}
+   {generator.busy&&generator.job===clip?<div className="movie-stage"><p>Generating {clips[clip].name}…</p></div>:
+    <Comparison key={clip+generator.finished} clip={clip}/>}
+  </section>
  </>
 }
 

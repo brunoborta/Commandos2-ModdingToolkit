@@ -4,11 +4,14 @@ import {invoke} from '@tauri-apps/api/core'
 import {open} from '@tauri-apps/plugin-dialog'
 import './styles.css'
 import {menuPreview,composite} from './menuPreview'
+import {GenerateButton,useGenerator,type Source} from './generate'
+import {HdMenus} from './HdMenus'
 
 type Entry={path:string,size:number,id:number}
 type Frame={name:string,width:number,height:number,palette:number,compression:number,x:number,y:number}
-type Source={generation:number,id:number,index:number}
 const label=(s:string)=>s.split('/').pop()!
+const steam='C:\\Program Files (x86)\\Steam\\steamapps\\common\\Commandos 2 Men of Courage'
+const tabs={assets:'Assets',movies:'Video Remaster',menus:'HD Menus'}
 const pad=(n:number)=>String(n).padStart(2,'0')
 
 const methods:Record<string,string>={original:'Original',bicubic:'Bicubic',real:'Real-ESRGAN',swinir:'SwinIR',ultra:'UltraSharp',
@@ -16,8 +19,8 @@ const methods:Record<string,string>={original:'Original',bicubic:'Bicubic',real:
 const isRedesign=(method:string)=>method.startsWith('redesign')
 // Redesigned menus are 1920 x 1080. Centre the 4:3 source in the same frame so both sides line up.
 const WIDE={width:1920,height:1080}
-function Picture({source,frame,thumb=false,hd=0,method='original',hash='',wide=false}:{
- source:Source,frame:Frame,thumb?:boolean,hd?:0|1080|1920|2160,method?:string,hash?:string,wide?:boolean
+function Picture({source,frame,thumb=false,hd=0,method='original',hash='',wide=false,videoLabels=false}:{
+ source:Source,frame:Frame,thumb?:boolean,hd?:0|1080|1920|2160,method?:string,hash?:string,wide?:boolean,videoLabels?:boolean
 }){
  const ref=useRef<HTMLCanvasElement>(null)
  const [error,setError]=useState('')
@@ -57,7 +60,7 @@ function Picture({source,frame,thumb=false,hd=0,method='original',hash='',wide=f
      const bytes=await invoke<ArrayBuffer>('prediction',{hash,model:method})
      if(!alive)return
      const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}))
-     try{if(alive)composite(ctx,raw,preview,image)}finally{image.close()}
+     try{if(alive)composite(ctx,raw,preview,image,videoLabels)}finally{image.close()}
     }
     if(alive)el.dataset.ready=method
     return
@@ -79,7 +82,7 @@ function Picture({source,frame,thumb=false,hd=0,method='original',hash='',wide=f
   })
   observer.observe(el)
   return ()=>{alive=false;observer.disconnect()}
- },[generation,id,index,frame,thumb,hd,method,hash,wide])
+ },[generation,id,index,frame,thumb,hd,method,hash,wide,videoLabels])
  return error?<span role="alert">{error}</span>:<canvas ref={ref} aria-label={frame.name}/>
 }
 
@@ -87,7 +90,10 @@ const videoOptions=(entry:Entry)=>entry.path.toUpperCase()==='DATA/MENUS/VIDEOOP
 const views=['Original','HD','Compare'] as const
 import {VideoRemaster} from './VideoRemaster'
 function App(){
- const [movies,showMovies]=useState(false)
+ const [tab,show]=useState<keyof typeof tabs>('assets')
+ const [game,setGame]=useState(steam)
+ const generator=useGenerator()
+ const [upscale,setUpscale]=useState('real')
  const [mode,setMode]=useState<'Original'|'HD'|'Compare'>('Compare')
  const [archive,setArchive]=useState('')
  const [generation,setGeneration]=useState(0)
@@ -120,14 +126,12 @@ function App(){
    const raw=await invoke<ArrayBuffer>('pixels',{generation,id,index})
    const digest=await crypto.subtle.digest('SHA-256',raw)
    const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
-   const found=await invoke<string[]>('available',{hash})
-   // The upscale compositor only knows the VIDEOOPTS label areas.
-   const models=found.filter(m=>isVideo||isRedesign(m))
+   const models=await invoke<string[]>('available',{hash})
    if(alive)setAi({key,hash,models})
   }
   check(entry.id).catch(e=>{if(alive)warn(String(e))})
   return ()=>{alive=false}
- },[key,supported,isVideo])
+ },[key,supported,generator.finished])
  const cache=supported&&ai?.key===key?ai:undefined
  const models=cache?.models??[]
  const options=['original','bicubic',...models]
@@ -153,7 +157,23 @@ function App(){
  async function browse(){
   try{
    const path=await open({multiple:false,filters:[{name:'Commandos 2 archives',extensions:['pck']}]})
-   if(path)await load(path)
+   if(path){setGame(path.replace(/[\\/][^\\/]+$/,''));await load(path)}
+  }catch(e){warn(String(e))}
+ }
+ async function chooseGame(){
+  try{
+   const path=await open({directory:true,defaultPath:game})
+   if(path)setGame(path)
+  }catch(e){warn(String(e))}
+ }
+ async function savePng(){
+  // In Compare the last picture is the one on the right.
+  const picture=[...workspace.current!.querySelectorAll('canvas')].pop()
+  try{
+   const blob=await new Promise<Blob|null>(done=>picture?picture.toBlob(done):done(null))
+   if(!blob||!f||!entry)return
+   const name=[label(entry.path).replace(/\.grl$/i,''),f.name,view==='Original'?'original':b].join('-')
+   await invoke('save_png',await blob.arrayBuffer(),{headers:{'x-image-name':name.replace(/[^\w-]+/g,'_')}})
   }catch(e){warn(String(e))}
  }
  useEffect(()=>{void load()},[])
@@ -174,17 +194,17 @@ function App(){
  const go=(i:number)=>{if(i>=0&&i<frames.length)select(i)}
 
  return <main onKeyDown={e=>{
-  if(movies || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)return
+  if(tab!=='assets' || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)return
   if(e.key==='ArrowRight')go(index+1)
   if(e.key==='ArrowLeft')go(index-1)
  }}>
  <header><div className="badge">C2</div><strong>ASSET VIEWER</strong><small>CLASSIC (2001) EDITION</small>
- <button aria-pressed={!movies} onClick={()=>showMovies(false)}>Assets</button>
- <button aria-pressed={movies} onClick={()=>showMovies(true)}>Video Remaster</button>
- <span className="grow"/>{!movies&&<><code>{archive} {generation>0&&' / '+entries.length+' GRL'}</code>
+ {(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=><button key={t} aria-pressed={tab===t} onClick={()=>show(t)}>{tabs[t]}</button>)}
+ <span className="grow"/>{tab!=='assets'?<><code className="folder" title={game}>{game}</code>
+ <button disabled={generator.busy} onClick={chooseGame}>Game folder…</button></>:<><code>{archive} {generation>0&&' / '+entries.length+' GRL'}</code>
 
  <button className="primary" disabled={busy} onClick={browse}>Open archive…</button></>}</header>
- {movies?<VideoRemaster/>:<><aside><strong>Archive files</strong><div className="tabs">{['Menus','All GRL'].map((t,i)=><button key={t} aria-pressed={menus===(i===0)} onClick={()=>onlyMenus(!i)}>{t}</button>)}</div>
+ {tab==='movies'?<VideoRemaster game={game} generator={generator}/>:tab==='menus'?<HdMenus game={game} generator={generator}/>:<><aside><strong>Archive files</strong><div className="tabs">{['Menus','All GRL'].map((t,i)=><button key={t} aria-pressed={menus===(i===0)} onClick={()=>onlyMenus(!i)}>{t}</button>)}</div>
  <input aria-label="Filter by path" value={query} onChange={e=>search(e.target.value)} placeholder="Search archive…"/>
  <small>GALLERIES · {visible.length}</small>
  <nav>{visible.map(e=><button key={e.id} title={e.path} aria-pressed={e.id===entry?.id} onClick={()=>{if(e!==entry){setFrames([]);select(0);choose(e)}}}>
@@ -227,6 +247,11 @@ function App(){
  <button aria-pressed={slider} onClick={()=>setWipe(true)}>Slider</button>
  </>}
  </div>}
+ {view!=='Original'&&entry&&<div className="lab">
+ <select aria-label="Upscale model" value={upscale} onChange={e=>setUpscale(e.target.value)}>
+ {['real','swinir','ultra'].map(m=><option key={m} value={m}>{methods[m]}</option>)}</select>
+ <GenerateButton generator={generator} job={upscale} label="Generate preview" source={{generation,id:entry.id,index}}/>
+ </div>}
  {error&&<div role="alert">{error}</div>}
  <div ref={workspace} className={'workspace '+view+(slider?' wipe':'')} role="tabpanel" id="image-panel" aria-labelledby={'tab-'+view}>
  {(view==='Compare'?[false,true]:[view==='HD']).map(hd=>
@@ -241,7 +266,7 @@ function App(){
  }}>
  {f&&entry?<div className={zoom?'fixed':'fit'} style={zoom?{width:wide?f.height*zoom*16/9:f.width*zoom,height:f.height*zoom}:{}}>
  <Picture key={key+'-'+(hd?b:a)+'-'+height+'-'+wide} source={{generation,id:entry.id,index}} frame={f}
- method={view==='Original'?'original':hd?b:a} hash={cache?.hash} wide={wide} hd={view==='Original'||(!hd&&a==='original')?0:height}/></div>:
+ method={view==='Original'?'original':hd?b:a} hash={cache?.hash} wide={wide} videoLabels={isVideo} hd={view==='Original'||(!hd&&a==='original')?0:height}/></div>:
  <div className="empty">{busy||entry?'Reading gallery…':<button className="primary" onClick={browse}>Choose a PCK file</button>}</div>}
  </div></div>)}
  {slider&&<>
@@ -250,7 +275,7 @@ function App(){
  </>}
  </div>
  <div className="meta"><small>SOURCE</small><strong>{f?.name}</strong>{f&&<><code>{f.width} × {f.height}</code><code>PAL {pad(f.palette)}</code><code>RLE {f.compression}</code><code>XY {f.x}, {f.y}</code></>}
- <span className="grow"/><button aria-label="Previous image" disabled={!index} onClick={()=>go(index-1)}>←</button><code>{pad(f?index+1:0)} / {pad(frames.length)}</code><button aria-label="Next image" disabled={index>=frames.length-1} onClick={()=>go(index+1)}>→</button></div>
+ <span className="grow"/><button disabled={!f} onClick={savePng}>Save PNG…</button><button aria-label="Previous image" disabled={!index} onClick={()=>go(index-1)}>←</button><code>{pad(f?index+1:0)} / {pad(frames.length)}</code><button aria-label="Next image" disabled={index>=frames.length-1} onClick={()=>go(index+1)}>→</button></div>
  <div className="strip" aria-label="Images in selected file">{entry&&frames.map((frame,i)=><button key={entry.id+'-'+i} title={frame.name} aria-pressed={i===index} onClick={()=>select(i)}>
  <div><Picture thumb frame={frame} source={{generation,id:entry.id,index:i}}/></div><span>{entry.path.includes('/MENUS/')&&frame.width===640&&frame.height===480?'HD · ':pad(i+1)+'　'}{frame.name}</span></button>)}</div>
  </section></>}</main>

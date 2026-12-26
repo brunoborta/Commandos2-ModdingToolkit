@@ -97,3 +97,11 @@ nav code{margin-left:auto}
 .movies .bar label{color:var(--muted)}
 .movies select{margin-left:5px;color:var(--light)}
 @media(max-width:1120px){header small,header code{display:none}}
+
+.render>section{flex:1}
+.lab label{display:flex;align-items:center;gap:4px;color:var(--muted);white-space:nowrap}
+.lab .primary{white-space:nowrap}
+.lab [role=status]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lab [role=alert]{flex:1;max-height:110px;overflow:auto;white-space:pre-wrap}
+.folder{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button,header strong,header small{white-space:nowrap}

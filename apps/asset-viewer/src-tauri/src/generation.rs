@@ -141,6 +141,15 @@ pub async fn generate(
                 return Err("Choose a 640 × 480 layer".into());
             }
             Some(gallery.rgba(index).map_err(|e| e.to_string())?)
+        } else if job == "menus" {
+            let dir = game.as_ref().ok_or("Choose your game folder")?;
+            if !dir.is_absolute() || !dir.join("DATA.PCK").is_file() {
+                return Err("Select the Commandos 2 folder containing DATA.PCK.".into());
+            }
+            if !bin.join("commandos.exe").is_file() {
+                return Err("Build the CLI first: cargo build --locked --bin commandos".into());
+            }
+            None
         } else {
             let file = match job.as_str() {
                 "pyro" => "DATARO.pop",

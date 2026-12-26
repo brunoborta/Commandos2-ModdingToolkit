@@ -1,0 +1,63 @@
+import {useEffect,useRef,useState} from 'react'
+import {invoke} from '@tauri-apps/api/core'
+import {GenerateButton,type Generator} from './generate'
+
+const names:Record<string,string>={main:'Main Menu',options:'Options',sound:'Sound Options',game:'Game Options',
+ controls:'Configure Controls',players:'Players Menu',missions:'Missions',confirm:'Confirmation box'}
+
+export function HdMenus({game,generator}:{game:string,generator:Generator}){
+ const [found,setFound]=useState<string[]>()
+ const [chosen,choose]=useState('main')
+ const [hot,light]=useState(false)
+ const [error,warn]=useState('')
+ const canvas=useRef<HTMLCanvasElement>(null)
+ const name=found?.includes(chosen)?chosen:found?.[0]
+ useEffect(()=>{
+  let alive=true
+  warn('')
+  invoke<string[]>('hd_menus',{game}).then(list=>{if(alive)setFound(list)}).catch(e=>{if(alive)warn(String(e))})
+  return ()=>{alive=false}
+ },[game,generator.finished])
+ useEffect(()=>{
+  if(!name)return
+  let alive=true
+  async function paint(){
+   const bytes=await invoke<ArrayBuffer>('hd_menu',{game,name,hot})
+   const image=await createImageBitmap(new Blob([bytes],{type:'image/bmp'}))
+   const el=canvas.current
+   if(alive&&el){
+    el.width=image.width
+    el.height=image.height
+    el.getContext('2d')!.drawImage(image,0,0)
+    el.dataset.ready=name+(hot?'-hot':'')
+    warn('')
+   }
+   image.close()
+  }
+  paint().catch(e=>{if(alive)warn(String(e))})
+  return ()=>{alive=false}
+ },[game,name,hot,found])
+ return <>
+  <aside><strong>HD menus</strong>
+   <small>INSTALLED · {found?.length??0}</small>
+   <nav>{found?.map(n=><button key={n} aria-pressed={n===name} onClick={()=>choose(n)}>{names[n]}</button>)}</nav>
+   <div className="movie-note">
+    <p>Built from your game's own art and installed for ModernPatch in Commandos2-ModernPatch\hd.</p>
+    <p>ModernPatch writes the names, lists and values over these pictures.</p>
+   </div>
+  </aside>
+  <section>
+   <div className="lab"><GenerateButton generator={generator} job="menus" label="Generate all menus" game={game}/></div>
+   <div className="bar">
+    <strong>{name&&names[name]}</strong><span className="grow"/>
+    <button aria-pressed={!hot} onClick={()=>light(false)}>Normal</button>
+    <button aria-pressed={hot} onClick={()=>light(true)}>Highlighted</button>
+   </div>
+   {error&&<div role="alert">{error}</div>}
+   <div className="workspace HD"><div className="pane"><div className="stage">
+    {name?<div className="fit"><canvas ref={canvas} aria-label={names[name]}/></div>:
+     found&&<div className="empty">No HD menus yet. Choose Generate all menus.</div>}
+   </div></div></div>
+  </section>
+ </>
+}

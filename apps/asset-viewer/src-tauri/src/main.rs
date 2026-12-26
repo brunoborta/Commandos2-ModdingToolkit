@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod generation;
+mod menus;
 use commandos_core::{Entry, Frame, Gallery, Pack};
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{ipc::Response, State};
@@ -160,7 +161,16 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(Session::default()))
         .invoke_handler(tauri::generate_handler![
-            load, frames, pixels, available, prediction, full_movie, generation::generate, generation::save_png
+            load,
+            frames,
+            pixels,
+            available,
+            prediction,
+            full_movie,
+            generation::generate,
+            generation::save_png,
+            menus::hd_menus,
+            menus::hd_menu
         ])
         .run(tauri::generate_context!())
         .expect("Viewer startup failed");

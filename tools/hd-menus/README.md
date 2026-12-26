@@ -6,7 +6,8 @@ its confirmation box, from an installed copy of the game, for a ModernPatch buil
 with HD menu support. No game files, model weights or finished art are
 distributed here, and the game's own files are never changed.
 
-Set up the Python environment as in [AI preview](../AI-PREVIEW.md), build the
+The HD Menus tab of the asset viewer does all of this with a button. By hand:
+set up the Python environment as in [AI preview](../AI-PREVIEW.md), build the
 `commandos` CLI, then run from the repository root in PowerShell:
 
     uv pip install --python target/ai-env/Scripts/python.exe opencv-python-headless==5.1.0.95

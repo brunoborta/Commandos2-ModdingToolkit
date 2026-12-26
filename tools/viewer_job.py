@@ -15,15 +15,21 @@ RELEASES = "https://github.com/xinntao/Real-ESRGAN/releases/download/"
 URLS = {
     "real": RELEASES + "v0.1.0/RealESRGAN_x4plus.pth",
     "pyro": RELEASES + "v0.2.5.0/realesr-animevideov3.pth",
+    "general": RELEASES + "v0.2.5.0/realesr-general-x4v3.pth",
     "swinir": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/002_lightweightSR_DIV2K_s64w8_SwinIR-S_x4.pth",
     "ultra": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
 }
 
 
+def models(job):
+    """The entries of URLS that a job needs"""
+    return ["general", "swinir"] if job == "menus" else [job] if job in URLS else []
+
+
 def weights(job):
     from preview_video import WEIGHTS
     from preview_ai import MODELS
-    filename, digest = WEIGHTS["anime"] if job == "pyro" else MODELS[job]
+    filename, digest = WEIGHTS["anime"] if job == "pyro" else WEIGHTS.get(job) or MODELS[job]
     return ROOT / "target/models" / filename, digest
 
 
@@ -37,8 +43,10 @@ def install(job):
     sp.run(pip + ["torch==2.8.0", "torchvision==0.23.0",
                   "--index-url", "https://download.pytorch.org/whl/cu128"], check=True)
     sp.run(pip + ["spandrel==0.4.2"], check=True)
-    if job in URLS:
-        sp.run([str(PYTHON), "-E", "-s", "-u", __file__, job, "--weights"], check=True)
+    if job == "menus":
+        sp.run(pip + ["opencv-python-headless==5.1.0.95"], check=True)
+    if models(job):
+        sp.run([str(PYTHON), "-E", "-s", "-u", "-X", "utf8", __file__, job, "--weights"], check=True)
 
 
 def download(job):
@@ -67,7 +75,7 @@ def generate(args):
         for codec in (b"libx264", b"libvpx-vp9", b"aac"):
             if codec not in encoders:
                 raise RuntimeError("FFmpeg needs " + codec.decode())
-    if args.job in URLS and not weights(args.job)[0].is_file():
+    if not all(weights(model)[0].is_file() for model in models(args.job)):
         raise RuntimeError("Missing model. Enable Install requirements and retry.")
     if movie:
         if args.job == "pyro":
@@ -77,6 +85,9 @@ def generate(args):
         from render_intros import render
         print("Preparing movie…")
         render(args.game, args.bin / "video-cache/full", args.job)
+    elif args.job == "menus":
+        script = ROOT / "tools/hd-menus/build.py"
+        sys.exit(sp.run([sys.executable, "-E", "-s", "-u", "-X", "utf8", script, args.game, "--bin", args.bin]).returncode)
     else:
         from preview_ai import generate_preview
         print("Loading selected image and model…")
@@ -85,7 +96,7 @@ def generate(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("job", choices=[*URLS, "history"])
+    parser.add_argument("job", choices=["real", "swinir", "ultra", "pyro", "history", "menus"])
     parser.add_argument("--setup", action="store_true")
     parser.add_argument("--weights", action="store_true")
     parser.add_argument("--bin", type=Path)
@@ -95,7 +106,8 @@ if __name__ == "__main__":
         if args.setup:
             install(args.job)
         elif args.weights:
-            download(args.job)
+            for model in models(args.job):
+                download(model)
         else:
             generate(args)
     except ImportError as error:
