@@ -147,9 +147,8 @@ TAB_Y = 226
 PANEL = (110, 326, 1810, 914)
 AREA = (40, 106, 1880, 920)  # what changes with the tab
 MESSAGE = (260, 926, 1660, 966)
-FOOT = 1016
 PRESET_X, PRESET_Y = (620, 850, 1080), 996  # the three places of the slider
-RESET = (1440, 978, 1740, 1054)
+RESET = (1440, 970, 1740, 1062)
 CELL, CAP = 72, 48  # sprite, key cap inside it
 
 CREAM, DIM, HOT, INK = (222, 212, 176), (168, 158, 132), (255, 248, 226), (28, 24, 18)
@@ -243,23 +242,21 @@ def frame_art(still):
     return cv2.resize(frame, None, fx=0.55, fy=0.55, interpolation=cv2.INTER_AREA), c[352:1592, 112:1048]
 
 
-def panel(img, art, x0, y0, x1, y1, small=False):
+def panel(img, art, x0, y0, x1, y1):
     frame, inside = art
     w, h = x1 - x0, y1 - y0
     screens.soft_shadow(img, x0, y0, x1, y1, 16, 0.6)
-    k = 0.55 if small else 1
-    p = nine_slice(cv2.resize(frame, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), w, h, int(62 * k))
-    if not small:
-        ih, iw = inside.shape[:2]
-        ch = min(ih, int(iw * (h - 60) / (w - 60)))
-        y = (ih - ch) // 3
-        plain = cv2.resize(inside[y : y + ch], (w - 60, h - 60), interpolation=cv2.INTER_CUBIC)
-        a = np.zeros((h, w), np.float32)
-        a[44:-44, 44:-44] = 1
-        a = cv2.GaussianBlur(a, (0, 0), 7)[..., None]
-        q = p.copy()
-        q[30:-30, 30:-30] = plain
-        p = p * (1 - a) + q * a
+    p = nine_slice(frame, w, h, 62)
+    ih, iw = inside.shape[:2]
+    ch = min(ih, int(iw * (h - 60) / (w - 60)))
+    y = (ih - ch) // 3
+    plain = cv2.resize(inside[y : y + ch], (w - 60, h - 60), interpolation=cv2.INTER_CUBIC)
+    a = np.zeros((h, w), np.float32)
+    a[44:-44, 44:-44] = 1
+    a = cv2.GaussianBlur(a, (0, 0), 7)[..., None]
+    q = p.copy()
+    q[30:-30, 30:-30] = plain
+    p = p * (1 - a) + q * a
     mask = cv2.GaussianBlur(screens.rrect((h, w), 8, 8, w - 9, h - 9, 14), (0, 0), 1)[..., None]
     img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1 - mask) + p * mask
 
@@ -380,9 +377,9 @@ def cells(count):
     return [(x0 + dx * (i % cols), y0 + dy * (i // cols)) for i in range(count)]
 
 
-def foot(img, art, hot):
-    panel(img, art, *RESET, small=True)
-    screens.write(img, "RESET", (RESET[0] + RESET[2]) / 2, FOOT, 24, 2, HOT if hot else CREAM)
+def foot(img, hot):
+    x0, y0, x1, y1 = RESET
+    screens.plate(img, (x0 + x1) // 2, (y0 + y1) // 2, x1 - x0, y1 - y0, "RESET", hot)
     left(img, "PRESET:", 330, PRESET_Y, 24, CREAM)
     screens.rail(img, PRESET_X[0] - 32, PRESET_X[-1] + 32, PRESET_Y, len(PRESETS) - 1)
     for text, x in zip(PRESETS, PRESET_X):
@@ -415,7 +412,7 @@ def build(cli, game, root, models, device, step):
         screens.rng = np.random.default_rng(12)
         for i, button in enumerate(buttons):
             tab_button(img, button, i, False, hot)
-        foot(img, frame, hot)
+        foot(img, hot)
         pictures.append(img)
     screens.save(out / "normal.bmp", screens.finish(pictures[0]))
     screens.save(out / "hover.bmp", screens.finish(pictures[1]))

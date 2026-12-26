@@ -22,6 +22,8 @@ BUTTON_X = 1322, 1662
 ACCEPT = CX, 1027, 412, 104
 LIST = 640, 249, 1284, 789  # ten rows, like the game's list
 NAME_X, NUMBER_X = 650, 1268
+ROW_H = 46
+BAR_W = 52  # shown over the list's right end when it has more rows
 BOX_W, BOX_H = 840, 364
 BOX_BUTTONS = (("OK", 236), ("CANCEL", 604))
 FONT_SIZE = 34
@@ -80,18 +82,42 @@ def widen(photo, paper):
     return u8(out)
 
 
+def strip(paper, w, h, tone):
+    """A piece of light paper, as behind the lit buttons"""
+    p = paper[640 : 640 + h, 1100 : 1100 + w]
+    p = (p - p.mean((0, 1))) * 1.1 + np.array(tone, np.float32)
+    return p * np.linspace(1.1, 0.88, h)[:, None, None]
+
+
 def button(img, y, text, hot, paper):
     x0, x1 = BUTTON_X
     if hot:
         screens.soft_shadow(img, x0, y - 23, x1, y + 23, 5, 0.5)
-        p = paper[640:686, 1100 : 1100 + x1 - x0]
-        p = (p - p.mean((0, 1))) * 1.1 + np.array((116, 146, 160), np.float32)
-        p = p * np.linspace(1.1, 0.88, 46)[:, None, None]
+        p = strip(paper, x1 - x0, 46, (116, 146, 160))
         screens.over(img, np.ones((46, x1 - x0), np.float32), x0, y - 23, p, 0.97)
         screens.write(img, text, (x0 + x1) // 2, y, 24, 2, (26, 20, 14), dark=True)
     else:
         screens.rect(img, x0, y - 23, x1, y + 23, (18, 24, 27), 0.62)
         screens.write(img, text, (x0 + x1) // 2, y, 24, 2, CREAM)
+
+
+def scroll_bar(hot):
+    """The two arrows and the rail between them: colour, then coverage"""
+    h, half = LIST[3] - LIST[1], BAR_W // 2
+    sheets = []
+    # Drawn on black and on white, to tell the coverage of the shadows from the colours.
+    for ground in (0, 255):
+        box = np.full((H, W, 3), ground, np.float32)
+        screens.arrow(box, 200, 200, True, hot)
+        box = np.rot90(box[200 - half : 200 + half, 200 - half : 200 + half], -1)
+        img = np.full((h, BAR_W, 3), ground, np.float32)
+        screens.rect(img, half - 5, BAR_W - 6, half + 6, h - BAR_W + 6, (10, 14, 16), 0.8)
+        screens.rect(img, half - 1, BAR_W - 6, half + 2, h - BAR_W + 6, (64, 92, 110), 0.9)
+        img[:BAR_W], img[-BAR_W:] = box, box[::-1]
+        sheets.append(img)
+    cover = np.clip(1 - (sheets[1] - sheets[0]).mean(2, keepdims=True) / 255, 0, 1)
+    colour = sheets[0] / np.maximum(cover, 1e-3)
+    return np.hstack([colour, np.repeat(cover * 255, 3, 2)])
 
 
 def draw(hot, paper):
@@ -135,8 +161,14 @@ def build(root, picture, wide, upscale):
     controls.append(((cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2), (308, 462)))
     text = layout((W, H), controls)
     text += f"\n[list]\nrect={','.join(map(str, LIST))}\nname={NAME_X}\nnumber={NUMBER_X}\n"
+    list_w = LIST[2] - LIST[0]
+    text += f"row={list_w},{ROW_H}\n\n[scroll]\nrect={LIST[2] - BAR_W},{','.join(map(str, LIST[1:]))}\n"
     out = Path(root, "players")
     out.mkdir()
+    text += screens.write_thumb(out, upright=True)
+    # A little darker than the lit buttons.
+    screens.save(out / "row.bmp", u8(strip(paper, list_w, ROW_H, (98, 124, 137))))
+    screens.save(out / "bar.bmp", u8(np.vstack([scroll_bar(hot) for hot in (False, True)]).round()))
     write_files(out, [draw(hot, paper) for hot in (False, True)], text)
 
 

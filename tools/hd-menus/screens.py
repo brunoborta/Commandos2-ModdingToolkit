@@ -453,9 +453,11 @@ def build(kind, hot):
     return img
 
 
-def write_thumb(folder):
-    """The pin of the sliders; returns its part of the layout"""
+def write_thumb(folder, upright=False):
+    """The pin of the sliders, or of a scroll bar; returns its part of the layout"""
     T = [thumb(h) for h in (False, True)]
+    if upright:
+        T = [(np.rot90(c), np.rot90(a)) for c, a in T]
     save(
         f"{folder}/thumb.bmp",
         np.vstack([np.hstack([c, np.repeat(a[..., None] * 255, 3, 2)]) for c, a in T])
@@ -463,7 +465,8 @@ def write_thumb(folder):
         .clip(0, 255)
         .astype(np.uint8),
     )
-    return f"\n[thumb]\nsize={TW},{TH}\ncenter=32,36\n"
+    size, centre = (f"{TH},{TW}", f"36,{TW - 1 - 32}") if upright else (f"{TW},{TH}", "32,36")
+    return f"\n[thumb]\nsize={size}\ncenter={centre}\n"
 
 
 def write_pack(root, kind):
