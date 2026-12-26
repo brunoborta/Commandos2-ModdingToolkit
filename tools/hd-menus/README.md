@@ -2,7 +2,7 @@
 
 Builds 1920x1080 versions of the main menu (with its moving palms), Options,
 Sound Options, Game Options, Configure Controls, Missions, Load Game, Save Game, Medals, the menu
-of a mission and the Players Menu, with
+of a mission, the loading screens, the results after a mission and the Players Menu, with
 its message boxes, from an installed copy of the game, for a ModernPatch build
 with HD menu support. No game files, model weights or finished art are
 distributed here, and the game's own files are never changed.
@@ -49,6 +49,8 @@ and CPU and CUDA results differed by at most 1 level out of 255 per channel.
 - `missions.py` stretches the Missions map around a wide list and cuts out the insignias of the ranks.
 - `loadgame.py` widens the Load Game and Save Game screens around their emblem.
 - `medals.py` moves the ten places of the Medals board apart and cuts out the medal.
+- `loading.py` draws the screen of the burning fuse and the pictures of the missions, which gain colour with the progress.
+- `results.py` draws the screens after a mission: completed, its results and the medal.
 - `ingame.py` draws the menu opened with Esc in a mission and its options.
 - `videos.py` upscales the videos with the chosen process, by default AnimeVideo v3 and
   plain enlarging for the two with wartime footage, and encodes them as WMV 8 with the original sound.

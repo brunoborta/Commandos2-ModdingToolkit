@@ -1,18 +1,29 @@
 import {useEffect,useRef,useState} from 'react'
 import {invoke} from '@tauri-apps/api/core'
 import {GenerateButton,type Generator} from './generate'
+import {HdLoading,menuBitmap} from './HdLoading'
 
 const names:Record<string,string>={main:'Main Menu',options:'Options',sound:'Sound Options',game:'Game Options',
  controls:'Configure Controls',players:'Players Menu',missions:'Missions',load:'Load Game',medals:'Medals',ingame:'In Game Menu',
- 'ingame-options':'Options (in a mission)','ingame-game':'Game Options (in a mission)',save:'Save Game',confirm:'Confirmation box',notice:'Notice'}
+ 'ingame-options':'Options (in a mission)','ingame-game':'Game Options (in a mission)',save:'Save Game',confirm:'Confirmation box',notice:'Notice',
+ completed:'Mission Completed',results:'Mission Results',congratulations:'Congratulations',
+ loading:'Loading and Saving','loading-sb_nocturna':'Loading: Night of the Wolves','loading-sb':'Loading: Das Boot',
+ 'loading-hl':'Loading: White Death','loading-bu':'Loading: Target Burma','loading-kw':'Loading: Bridge over the River Kwai',
+ 'loading-is':'Loading: Guns of Savo Island','loading-pt':'Loading: The Giant in Haiphong','loading-ry':'Loading: Saving Private Smith',
+ 'loading-pa':'Loading: Is Paris Burning?','loading-cz':'Loading: Castle of Colditz'}
+
+// A click anywhere leaves these: nothing in them lights up.
+const still=['completed','results','congratulations']
 
 export function HdMenus({game,generator}:{game:string,generator:Generator}){
  const [found,setFound]=useState<string[]>()
  const [chosen,choose]=useState('main')
- const [hot,light]=useState(false)
+ const [lit,light]=useState(false)
  const [error,warn]=useState('')
  const canvas=useRef<HTMLCanvasElement>(null)
  const name=found?.includes(chosen)?chosen:found?.[0]
+ const loading=!!name?.startsWith('loading')
+ const hot=lit&&!still.includes(name??'')
  useEffect(()=>{
   let alive=true
   warn('')
@@ -20,11 +31,10 @@ export function HdMenus({game,generator}:{game:string,generator:Generator}){
   return ()=>{alive=false}
  },[game,generator.finished])
  useEffect(()=>{
-  if(!name)return
+  if(!name||loading)return
   let alive=true
   async function paint(){
-   const bytes=await invoke<ArrayBuffer>('hd_menu',{game,name,hot})
-   const image=await createImageBitmap(new Blob([bytes],{type:'image/bmp'}))
+   const image=await menuBitmap(game,name!,hot?'hover':'normal')
    const el=canvas.current
    if(alive&&el){
     el.width=image.width
@@ -37,7 +47,7 @@ export function HdMenus({game,generator}:{game:string,generator:Generator}){
   }
   paint().catch(e=>{if(alive)warn(String(e))})
   return ()=>{alive=false}
- },[game,name,hot,found])
+ },[game,name,hot,found,loading])
  return <>
   <aside><strong>HD menus</strong>
    <small>INSTALLED · {found?.length??0}</small>
@@ -49,16 +59,18 @@ export function HdMenus({game,generator}:{game:string,generator:Generator}){
   </aside>
   <section>
    <div className="lab"><GenerateButton generator={generator} job="menus" label="Generate all menus" game={game}/></div>
+   {loading?<HdLoading key={name} game={game} name={name!} title={names[name!]}/>:<>
    <div className="bar">
     <strong>{name&&names[name]}</strong><span className="grow"/>
-    <button aria-pressed={!hot} onClick={()=>light(false)}>Normal</button>
-    <button aria-pressed={hot} onClick={()=>light(true)}>Highlighted</button>
+    {!still.includes(name??'')&&<><button aria-pressed={!hot} onClick={()=>light(false)}>Normal</button>
+    <button aria-pressed={hot} onClick={()=>light(true)}>Highlighted</button></>}
    </div>
    {error&&<div role="alert">{error}</div>}
    <div className="workspace HD"><div className="pane"><div className="stage">
     {name?<div className="fit"><canvas ref={canvas} aria-label={names[name]}/></div>:
      found&&<div className="empty">No HD menus yet. Choose Generate all menus.</div>}
    </div></div></div>
+   </>}
   </section>
  </>
 }

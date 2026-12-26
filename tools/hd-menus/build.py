@@ -17,24 +17,26 @@ import background
 import controls
 import ingame
 import loadgame
+import loading
 import mainmenu
 import medals
 import missions
 import players
+import results
 import screens
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def read_frames(cli, pck, sources, shapes={}):
+def read_frames(cli, pck, sources, shapes={}, folders={}, alpha=False):
     frames = {}
     for (gallery, index), digest in sources.items():
-        name = f"DATA/MENUS/{gallery}.GRL"
+        name = f"DATA/{folders.get(gallery, 'MENUS')}/{gallery}.GRL"
         raw = subprocess.run([cli, "rgba", pck, name, str(index)], check=True, stdout=subprocess.PIPE).stdout
         if hashlib.sha256(raw).hexdigest() != digest:
             sys.exit(f"{name} frame {index} differs from the Steam version; nothing was built")
         rgba = np.frombuffer(raw, np.uint8).reshape(*shapes.get((gallery, index), (480, 640)), 4)
-        frames[gallery, index] = rgba[..., 2::-1]
+        frames[gallery, index] = rgba[..., [2, 1, 0, 3]] if alpha else rgba[..., 2::-1]
     return frames
 
 
@@ -82,6 +84,22 @@ def main():
     maps = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", missions.SOURCES, missions.SHAPES)
     saves = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", loadgame.SOURCES)
     board = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", medals.SOURCES, medals.SHAPES)
+    waits = read_frames(
+        args.bin / "commandos.exe",
+        args.game / "DATA.PCK",
+        loading.SOURCES,
+        loading.SHAPES,
+        loading.FOLDERS,
+        alpha=True,
+    )
+    ends = read_frames(
+        args.bin / "commandos.exe",
+        args.game / "DATA.PCK",
+        results.SOURCES,
+        results.SHAPES,
+        results.FOLDERS,
+        alpha=True,
+    )
     step("Cleaning and widening the background")
     wide = background.widen(background.clean(frames))
     import torch
@@ -118,6 +136,10 @@ def main():
         loadgame.build(tmp, saves, wide, upscale)
         step("Drawing medals")
         medals.build(tmp, board, wide, upscale)
+        step("Drawing the end of a mission")
+        results.build(tmp, ends, wide, upscale)
+        step("Drawing the loading screens")
+        loading.build(tmp, waits, upscale)
         wait_for_the_game(step)
         for folder in Path(tmp).iterdir():
             (out / folder.name).mkdir(exist_ok=True)

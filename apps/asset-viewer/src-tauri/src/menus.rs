@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 use tauri::ipc::Response;
 
-const MENUS: [&str; 15] = [
+const MENUS: [&str; 29] = [
     "main",
     "options",
     "sound",
@@ -18,26 +18,48 @@ const MENUS: [&str; 15] = [
     "save",
     "confirm",
     "notice",
+    "completed",
+    "results",
+    "congratulations",
+    "loading",
+    "loading-sb_nocturna",
+    "loading-sb",
+    "loading-hl",
+    "loading-bu",
+    "loading-kw",
+    "loading-is",
+    "loading-pt",
+    "loading-ry",
+    "loading-pa",
+    "loading-cz",
+];
+/// The ones after the first two are of the loading screens
+const PARTS: [&str; 7] = [
+    "normal.bmp",
+    "hover.bmp",
+    "fuse.bmp",
+    "spark.bmp",
+    "fill.bmp",
+    "order.bmp",
+    "layout.ini",
 ];
 
-fn picture(game: &Path, name: &str, hot: bool) -> Option<PathBuf> {
-    let file = if hot { "hover.bmp" } else { "normal.bmp" };
-    MENUS
-        .contains(&name)
-        .then(|| game.join("Commandos2-ModernPatch/hd").join(name).join(file))
+fn file(game: &Path, name: &str, part: &str) -> Option<PathBuf> {
+    (MENUS.contains(&name) && PARTS.contains(&part))
+        .then(|| game.join("Commandos2-ModernPatch/hd").join(name).join(part))
 }
 
 #[tauri::command]
 pub fn hd_menus(game: PathBuf) -> Vec<&'static str> {
     MENUS
         .into_iter()
-        .filter(|name| picture(&game, name, false).is_some_and(|path| path.is_file()))
+        .filter(|name| file(&game, name, "normal.bmp").is_some_and(|path| path.is_file()))
         .collect()
 }
 
 #[tauri::command]
-pub fn hd_menu(game: PathBuf, name: String, hot: bool) -> Result<Response, String> {
-    let path = picture(&game, &name, hot).ok_or("Unknown menu")?;
+pub fn hd_menu(game: PathBuf, name: String, part: String) -> Result<Response, String> {
+    let path = file(&game, &name, &part).ok_or("Unknown menu")?;
     std::fs::read(path)
         .map(Response::new)
         .map_err(|e| e.to_string())
@@ -48,10 +70,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_known_menus_have_a_picture() {
+    fn only_known_files_are_read() {
         let game = Path::new("game");
-        let path = picture(game, "missions", true).unwrap();
+        let path = file(game, "missions", "hover.bmp").unwrap();
         assert!(path.ends_with("Commandos2-ModernPatch/hd/missions/hover.bmp"));
-        assert_eq!(picture(game, "../missions", false), None);
+        assert_eq!(file(game, "../missions", "hover.bmp"), None);
+        assert_eq!(file(game, "missions", "../hover.bmp"), None);
     }
 }
