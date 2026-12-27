@@ -346,7 +346,8 @@ def thumb(hot):
     return np.clip(pm / np.maximum(a, 1e-4)[..., None], 0, 255), a
 
 
-def plate(img, cx, cy, w, h, text, hot):
+def plate(img, cx, cy, w, h, text, hot, strip=42):
+    """`strip`: height of the lit part"""
     x = cx - w // 2
     y = cy - h // 2
     soft_shadow(img, x, y, x + w, y + h, 9, 0.7, 5)
@@ -390,7 +391,7 @@ def plate(img, cx, cy, w, h, text, hot):
 
     paste_ss(img, x, y, w, h, d)
     if hot:
-        ww, hh = w // 2 - 20, 21
+        ww, hh = w // 2 - 20, strip // 2
         p = paper[640 : 640 + 2 * hh, 1100 : 1100 + 2 * ww]
         p = (p - p.mean((0, 1))) * 1.1 + np.array((116, 146, 160), np.float32)
         p = p * np.linspace(1.08, 0.88, 2 * hh)[:, None, None]

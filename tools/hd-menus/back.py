@@ -6,7 +6,7 @@ import numpy as np
 
 import screens
 
-BOX = 28, 22, 228, 88  # the same on every screen
+BOX = 28, 18, 228, 94  # the same on every screen
 PAD = 16  # for the shadow
 
 
@@ -17,7 +17,7 @@ def draw(hot):
     for ground in (0, 255):
         screens.rng = np.random.default_rng(11)
         img = np.full((screens.H, screens.W, 3), ground, np.float32)
-        screens.plate(img, (x0 + x1) // 2, (y0 + y1) // 2, x1 - x0, y1 - y0, "BACK", hot)
+        screens.plate(img, (x0 + x1) // 2, (y0 + y1) // 2, x1 - x0, y1 - y0, "BACK", hot, strip=32)
         over.append(img[y0 - PAD : y1 + PAD, x0 - PAD : x1 + PAD])
     cover = np.clip(1 - (over[1] - over[0]).mean(2, keepdims=True) / 255, 0, 1)
     colour = np.clip(over[0] / np.maximum(cover, 1e-3), 0, 255)
