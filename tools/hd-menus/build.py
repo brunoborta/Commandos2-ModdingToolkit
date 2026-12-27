@@ -15,12 +15,14 @@ import numpy as np
 
 import background
 import controls
+import history
 import ingame
 import loadgame
 import loading
 import mainmenu
 import medals
 import missions
+import photos
 import players
 import results
 import screens
@@ -80,7 +82,9 @@ def main():
     models = {name: model_path(args.models, name) for name in background.MODELS}
     step("Reading the menu art from DATA.PCK")
     frames = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", background.SOURCES)
-    photos = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", players.SOURCES, players.SHAPES)
+    portraits = read_frames(
+        args.bin / "commandos.exe", args.game / "DATA.PCK", players.SOURCES, players.SHAPES
+    )
     maps = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", missions.SOURCES, missions.SHAPES)
     saves = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", loadgame.SOURCES)
     board = read_frames(args.bin / "commandos.exe", args.game / "DATA.PCK", medals.SOURCES, medals.SHAPES)
@@ -100,6 +104,10 @@ def main():
         results.FOLDERS,
         alpha=True,
     )
+    desk = read_frames(
+        args.bin / "commandos.exe", args.game / "DATA.PCK", photos.SOURCES, folders=photos.FOLDERS
+    )
+    torn = photos.read(args.bin / "commandos.exe", args.game / "DATA.PCK")
     step("Cleaning and widening the background")
     wide = background.widen(background.clean(frames))
     import torch
@@ -114,6 +122,7 @@ def main():
 
     step(f"Upscaling the background on {device}")
     screens.set_background(*upscale(wide))
+    paper = screens.bg
 
     out.mkdir(parents=True, exist_ok=True)
     # Finish every screen before replacing any, so a failure keeps the old pack.
@@ -128,8 +137,8 @@ def main():
         controls.build(args.bin / "commandos.exe", args.game, tmp, models, device, step)
         step("Drawing players")
         for name, buttons in (("confirm", players.CONFIRM), ("notice", players.NOTICE)):
-            players.build_box(tmp, name, buttons, photos["CONFIRMACION", 6], upscale)
-        players.build(tmp, photos["PLAYERS", 0], wide, upscale)
+            players.build_box(tmp, name, buttons, portraits["CONFIRMACION", 6], upscale)
+        players.build(tmp, portraits["PLAYERS", 0], wide, upscale)
         step("Drawing missions")
         missions.build(tmp, maps, wide, upscale)
         step("Drawing load and save")
@@ -139,7 +148,12 @@ def main():
         step("Drawing the end of a mission")
         results.build(tmp, ends, wide, upscale)
         step("Drawing the loading screens")
-        loading.build(tmp, waits, upscale)
+        scenes = loading.build(tmp, waits, upscale)
+        step("Drawing the texts that open a mission")
+        screens.bg = screens.paper = paper
+        history.build(tmp, scenes)
+        step("Drawing the photos")
+        photos.build(tmp, desk["COLECCIONARIO", 0], torn, upscale)
         wait_for_the_game(step)
         for folder in Path(tmp).iterdir():
             (out / folder.name).mkdir(exist_ok=True)

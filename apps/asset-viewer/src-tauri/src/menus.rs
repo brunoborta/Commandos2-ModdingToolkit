@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 use tauri::ipc::Response;
 
-const MENUS: [&str; 29] = [
+const MENUS: [&str; 49] = [
     "main",
     "options",
     "sound",
@@ -18,6 +18,7 @@ const MENUS: [&str; 29] = [
     "save",
     "confirm",
     "notice",
+    "failed",
     "completed",
     "results",
     "congratulations",
@@ -32,6 +33,25 @@ const MENUS: [&str; 29] = [
     "loading-ry",
     "loading-pa",
     "loading-cz",
+    "history-sbn",
+    "history-hl",
+    "history-bu",
+    "history-kw",
+    "history-is",
+    "history-pt",
+    "history-ry",
+    "history-pa",
+    "history-cz",
+    "photo-sbnocturna",
+    "photo-sb",
+    "photo-hl",
+    "photo-bu",
+    "photo-kw",
+    "photo-is",
+    "photo-pt",
+    "photo-ry",
+    "photo-pa",
+    "photo-cz",
 ];
 /// The ones after the first two are of the loading screens
 const PARTS: [&str; 7] = [

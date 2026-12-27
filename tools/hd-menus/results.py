@@ -1,4 +1,4 @@
-"""HD screens of a mission's end: completed, its results and the medal."""
+"""HD screens of a mission's end: completed, its results and the medal, or failed."""
 
 from pathlib import Path
 
@@ -14,13 +14,14 @@ from players import smooth
 from screens import CREAM
 
 SOURCES = {
+    ("INTENDENCIA", 0): "74a57ca680fa055471f7657ea03a87d613abbc9a605c08425ca601195ae76242",
     ("INTENDENCIA_PLUS", 0): "95039bdaef91463bbda8b3c214feed77c2a5a59f8fe2732b927ad4bc8f881405",
     ("SCORE", 0): "cdf5f8fe16c81fdaf13701f1d290f56d633904a4bfe6d1cddfea1da68a3c34b2",
     ("SCORE", 1): "d8cfa4ef87e3678b54b8be29543ecd430b87f25baad947e2626386f48fd720a2",
     ("SCORE", 3): "dde2923d15038db49ac45591a541d78606f721c61f9719dd3db028f1b309f6c9",  # a medal
 }
 SHAPES = {("SCORE", 3): (35, 24)}
-FOLDERS = {"INTENDENCIA_PLUS": "INTENDENCIA"}
+FOLDERS = {"INTENDENCIA": "INTENDENCIA", "INTENDENCIA_PLUS": "INTENDENCIA"}
 W, H, CX, WIDE = 1920, 1080, 960, missions.WIDE
 SHIFT = WIDE - 640
 TITLE = (236, 220, 198)
@@ -43,6 +44,9 @@ FACTS = [("ELAPSED TIME:", 230), ("DIFFICULTY:", 410), ("TIMES LOADED:", 590), (
 FACT_X = 1514, 1888
 PROMOTION = 200, 1016, 1700, 1070
 AWARD = [("YOU HAVE BEEN AWARDED", 380), ("A MEDAL FOR YOUR PERFORMANCE", 459), ("IN THIS MISSION.", 538)]
+
+CONTINUE = CX, 1000, 412, 104
+CONTINUE_FROM = 320, 451  # on the original
 
 
 def zoom(src, scale, top):
@@ -74,6 +78,22 @@ def widen_completed(picture):
     """The soldiers and the emblem keep their shape: only the gaps between them stretch"""
     src = zoom(background.descan(picture), 1.15, 66)
     return u8(missions.stretch(src, [(0, 0), (215, 215), (325, 392), (512, 579), (570, 688), (736, WIDE)]))
+
+
+def widen_failed(picture):
+    """The emblem a little smaller, in the middle and clear of the button, and the bar alike at both sides"""
+    src = background.descan(picture)
+    src[430:] = src[:36].mean(0)  # without the bar of the button, which has its own now
+    scale = 0.92
+    # The emblem's middle is at column 315 and its top at row 45.
+    move = np.float32([[scale, 0, WIDE / 2 - 315 * scale], [0, scale, 32 - 45 * scale]])
+    out = cv2.warpAffine(src, move, (WIDE, 480), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    x, y = np.arange(WIDE, dtype=np.float32)[None], np.arange(480, dtype=np.float32)[:, None]
+    sides = cv2.GaussianBlur(out, (0, 0), 24, sigmaY=0.6)
+    bar = (smooth((y - 196) / 4) * smooth((282 - y) / 4))[..., None]
+    out += (np.maximum(sides, sides[:, ::-1]) - sides) * bar
+    away = np.hypot((x - WIDE / 2) / 520, (y - 240) / 330)[..., None]
+    return u8(out * (1.45 - 1.05 * smooth(away * 0.95)))
 
 
 def widen_results(picture, paper):
@@ -136,6 +156,20 @@ def draw_completed():
     return screens.finish(img)
 
 
+def draw_failed(hot):
+    screens.rng = np.random.default_rng(11)
+    img = screens.bg.copy()
+    shade(img, CX, 536, 640, 70, 0.4)
+    # The end of the emblem's ribbon, which was under the bar of the button.
+    x = np.arange(872, 1049)
+    line = np.stack([x, 873 - 6 * ((x - CX) / 88) ** 2], 1)
+    ink = np.zeros((H, W), np.uint8)
+    cv2.polylines(ink, [np.int32(line * 16)], False, 255, 2, cv2.LINE_AA, 4)
+    screens.over(img, cv2.GaussianBlur(ink, (0, 0), 0.8).astype(np.float32) / 255, 0, 0, (52, 70, 80), 0.8)
+    screens.plate(img, *CONTINUE, "CONTINUE", hot)
+    return screens.finish(img)
+
+
 def draw_results():
     screens.rng = np.random.default_rng(11)
     img = screens.bg.copy()
@@ -184,6 +218,20 @@ def build(root, frames, wide, upscale):
         84,
         f"\n[notice]\nrect={j((200, 470, W - 200, 610))}\n",
     )
+    screens.set_background(*upscale(widen_failed(bgr["INTENDENCIA", 0])))
+    screens.paper = cv2.resize(wide, (W, H), interpolation=cv2.INTER_CUBIC).astype(
+        np.float32
+    )  # for the lit button
+    out = Path(root, "failed")
+    out.mkdir()
+    cx, cy, w, h = CONTINUE
+    head = players.layout((W, H), [((cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2), CONTINUE_FROM)], 60)
+    players.write_files(
+        out,
+        [draw_failed(hot) for hot in (False, True)],
+        head + f"\n[notice]\nrect={j((260, 456, W - 260, 616))}\n",
+    )
+
     text = f"\n[results]\nrows={ROW_Y},{ROW_H}\nmedals={MEDAL_X},{MEDAL_STEP}\nmedal={MEDAL_W},{MEDAL_H}\n"
     for key, (_, y) in zip(("time", "difficulty", "loaded", "key"), FACTS):
         text += f"{key}={j((FACT_X[0], y + 24, FACT_X[1], y + 74))}\n"

@@ -6,14 +6,22 @@ import {HdLoading,menuBitmap} from './HdLoading'
 const names:Record<string,string>={main:'Main Menu',options:'Options',sound:'Sound Options',game:'Game Options',
  controls:'Configure Controls',players:'Players Menu',missions:'Missions',load:'Load Game',medals:'Medals',ingame:'In Game Menu',
  'ingame-options':'Options (in a mission)','ingame-game':'Game Options (in a mission)',save:'Save Game',confirm:'Confirmation box',notice:'Notice',
- completed:'Mission Completed',results:'Mission Results',congratulations:'Congratulations',
+ failed:'Mission Failed',completed:'Mission Completed',results:'Mission Results',congratulations:'Congratulations',
  loading:'Loading and Saving','loading-sb_nocturna':'Loading: Night of the Wolves','loading-sb':'Loading: Das Boot',
  'loading-hl':'Loading: White Death','loading-bu':'Loading: Target Burma','loading-kw':'Loading: Bridge over the River Kwai',
  'loading-is':'Loading: Guns of Savo Island','loading-pt':'Loading: The Giant in Haiphong','loading-ry':'Loading: Saving Private Smith',
- 'loading-pa':'Loading: Is Paris Burning?','loading-cz':'Loading: Castle of Colditz'}
+ 'loading-pa':'Loading: Is Paris Burning?','loading-cz':'Loading: Castle of Colditz',
+ 'history-sbn':'Text: Night of the Wolves','history-hl':'Text: White Death','history-bu':'Text: Target Burma',
+ 'history-kw':'Text: Bridge over the River Kwai','history-is':'Text: Guns of Savo Island','history-pt':'Text: The Giant in Haiphong',
+ 'history-ry':'Text: Saving Private Smith','history-pa':'Text: Is Paris Burning?','history-cz':'Text: Castle of Colditz',
+ 'photo-sbnocturna':'Photo: Night of the Wolves','photo-sb':'Photo: Das Boot','photo-hl':'Photo: White Death',
+ 'photo-bu':'Photo: Target Burma','photo-kw':'Photo: Bridge over the River Kwai','photo-is':'Photo: Guns of Savo Island',
+ 'photo-pt':'Photo: The Giant in Haiphong','photo-ry':'Photo: Saving Private Smith','photo-pa':'Photo: Is Paris Burning?',
+ 'photo-cz':'Photo: Castle of Colditz'}
 
 // A click anywhere leaves these: nothing in them lights up.
 const still=['completed','results','congratulations']
+const isStill=(name='')=>still.includes(name)||/^(history|photo)-/.test(name)
 
 export function HdMenus({game,generator}:{game:string,generator:Generator}){
  const [found,setFound]=useState<string[]>()
@@ -23,7 +31,7 @@ export function HdMenus({game,generator}:{game:string,generator:Generator}){
  const canvas=useRef<HTMLCanvasElement>(null)
  const name=found?.includes(chosen)?chosen:found?.[0]
  const loading=!!name?.startsWith('loading')
- const hot=lit&&!still.includes(name??'')
+ const hot=lit&&!isStill(name)
  useEffect(()=>{
   let alive=true
   warn('')
@@ -62,7 +70,7 @@ export function HdMenus({game,generator}:{game:string,generator:Generator}){
    {loading?<HdLoading key={name} game={game} name={name!} title={names[name!]}/>:<>
    <div className="bar">
     <strong>{name&&names[name]}</strong><span className="grow"/>
-    {!still.includes(name??'')&&<><button aria-pressed={!hot} onClick={()=>light(false)}>Normal</button>
+    {!isStill(name)&&<><button aria-pressed={!hot} onClick={()=>light(false)}>Normal</button>
     <button aria-pressed={hot} onClick={()=>light(true)}>Highlighted</button></>}
    </div>
    {error&&<div role="alert">{error}</div>}

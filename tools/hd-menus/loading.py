@@ -170,7 +170,8 @@ def build_fuse(root, frames, upscale):
 
 def build_mission(root, name, frames, upscale):
     """normal.bmp is the grey picture, hover.bmp the colour one, and order.bmp says
-    with which layer each pixel turns from one to the other"""
+    with which layer each pixel turns from one to the other. Returns the colour one
+    without the bar."""
     layers = [frames[k] for k in sorted(SOURCES) if k[0] == name]
     grey, colour = layers[0][..., :3], layers[0][..., :3].copy()
     order = np.ones((H, W), np.uint8)
@@ -197,7 +198,8 @@ def build_mission(root, name, frames, upscale):
     for picture in (grey, colour):
         big = np.zeros((480 * SCALE, W, 3), np.float32)
         big[window.start * SCALE : window.stop * SCALE] = enlarge(picture[window], upscale)
-        img = crop(big) * shade
+        scene = crop(big)
+        img = scene * shade
         img[H - frame.shape[0] :] = frame
         pictures.append(u8(img))
     out = Path(root, f"loading-{name.removeprefix('PROGRESO2_').lower()}")
@@ -209,9 +211,9 @@ def build_mission(root, name, frames, upscale):
     text += f"\n[loading]\nlayers={len(layers) - 1}\nname=60,{NAME_Y - 36},{W - 60},{NAME_Y + 36}\n"
     text += f"fill=0,{top},{fill.shape[1]},{top + fill.shape[0]}\n"
     players.write_files(out, pictures, text)
+    return scene
 
 
 def build(root, frames, upscale):
     build_fuse(root, frames, upscale)
-    for name in MISSIONS:
-        build_mission(root, name, frames, upscale)
+    return {name.removeprefix("PROGRESO2_"): build_mission(root, name, frames, upscale) for name in MISSIONS}
