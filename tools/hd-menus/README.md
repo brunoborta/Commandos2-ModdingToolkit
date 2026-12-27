@@ -51,7 +51,7 @@ and CPU and CUDA results differed by at most 1 level out of 255 per channel.
 - `medals.py` moves the ten places of the Medals board apart and cuts out the medal.
 - `loading.py` draws the screen of the burning fuse and the pictures of the missions, which gain colour with the progress.
 - `results.py` draws the screens after a mission: completed, its results and the medal, or failed.
-- `history.py` writes the text that opens a mission over the picture of its loading screen, with the Palatino of Windows.
+- `history.py` writes the text that opens a mission beside the picture of its loading screen, which goes dark towards it.
   The game only has these texts as part of the pictures, so they are copied in the script.
 - `photos.py` draws the desk and the torn photo of each mission, piece by piece. The places of the pieces come from the
   mission's file.
