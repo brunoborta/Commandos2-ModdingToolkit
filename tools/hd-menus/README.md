@@ -53,6 +53,8 @@ and CPU and CUDA results differed by at most 1 level out of 255 per channel.
 - `results.py` draws the screens after a mission: completed, its results and the medal, or failed.
 - `history.py` writes the text that opens a mission beside the picture of its loading screen, which goes dark towards it.
   The game only has these texts as part of the pictures, so they are copied in the script.
+- `credits.py` enlarges the nine pages of the credits and makes the table wider.
+- `back.py` draws the BACK button, which ModernPatch puts on the screens that the game only leaves with Esc.
 - `photos.py` draws the desk and the torn photo of each mission, piece by piece. The places of the pieces come from the
   mission's file.
 - `ingame.py` draws the menu opened with Esc in a mission and its options.

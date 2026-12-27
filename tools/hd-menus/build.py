@@ -13,8 +13,10 @@ from pathlib import Path
 
 import numpy as np
 
+import back
 import background
 import controls
+import credits
 import history
 import ingame
 import loadgame
@@ -108,6 +110,7 @@ def main():
         args.bin / "commandos.exe", args.game / "DATA.PCK", photos.SOURCES, folders=photos.FOLDERS
     )
     torn = photos.read(args.bin / "commandos.exe", args.game / "DATA.PCK")
+    album = credits.read(args.game / "DATA.PCK")
     step("Cleaning and widening the background")
     wide = background.widen(background.clean(frames))
     import torch
@@ -152,8 +155,11 @@ def main():
         step("Drawing the texts that open a mission")
         screens.bg = screens.paper = paper
         history.build(tmp, scenes)
+        back.build(tmp)
         step("Drawing the photos")
         photos.build(tmp, desk["COLECCIONARIO", 0], torn, upscale)
+        step("Drawing the credits")
+        credits.build(tmp, album, upscale)
         wait_for_the_game(step)
         for folder in Path(tmp).iterdir():
             (out / folder.name).mkdir(exist_ok=True)

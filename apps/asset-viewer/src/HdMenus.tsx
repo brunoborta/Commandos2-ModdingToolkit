@@ -17,11 +17,12 @@ const names:Record<string,string>={main:'Main Menu',options:'Options',sound:'Sou
  'photo-sbnocturna':'Photo: Night of the Wolves','photo-sb':'Photo: Das Boot','photo-hl':'Photo: White Death',
  'photo-bu':'Photo: Target Burma','photo-kw':'Photo: Bridge over the River Kwai','photo-is':'Photo: Guns of Savo Island',
  'photo-pt':'Photo: The Giant in Haiphong','photo-ry':'Photo: Saving Private Smith','photo-pa':'Photo: Is Paris Burning?',
- 'photo-cz':'Photo: Castle of Colditz'}
+ 'photo-cz':'Photo: Castle of Colditz',
+ 'credits-0':'Credits 1','credits-1':'Credits 2','credits-2':'Credits 3','credits-3':'Credits 4','credits-4':'Credits 5','credits-5':'Credits 6','credits-6':'Credits 7','credits-7':'Credits 8','credits-8':'Credits 9'}
 
 // A click anywhere leaves these: nothing in them lights up.
 const still=['completed','results','congratulations']
-const isStill=(name='')=>still.includes(name)||/^(history|photo)-/.test(name)
+const isStill=(name='')=>still.includes(name)||/^(history|photo|credits)-/.test(name)
 
 export function HdMenus({game,generator}:{game:string,generator:Generator}){
  const [found,setFound]=useState<string[]>()

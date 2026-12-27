@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 use tauri::ipc::Response;
 
-const MENUS: [&str; 49] = [
+const MENUS: [&str; 58] = [
     "main",
     "options",
     "sound",
@@ -52,6 +52,15 @@ const MENUS: [&str; 49] = [
     "photo-ry",
     "photo-pa",
     "photo-cz",
+    "credits-0",
+    "credits-1",
+    "credits-2",
+    "credits-3",
+    "credits-4",
+    "credits-5",
+    "credits-6",
+    "credits-7",
+    "credits-8",
 ];
 /// The ones after the first two are of the loading screens
 const PARTS: [&str; 7] = [
