@@ -4,7 +4,7 @@ Builds 1920x1080 versions of the main menu (with its moving palms), Options,
 Sound Options, Game Options, Configure Controls, Missions, Load Game, Save Game, Medals, the menu
 of a mission, the loading screens, the texts that open a mission, its torn photo, the results after it and the Players Menu, with
 its message boxes, from an installed copy of the game, for a ModernPatch build
-with HD menu support. No game files, model weights or finished art are
+with HD menu support. No game pictures, model weights or finished art are
 distributed here, and the game's own files are never changed.
 
 The HD Menus tab of the asset viewer does all of this with a button. By hand:

@@ -1,8 +1,17 @@
 # Commandos 2 Modding Toolkit
 
-Read-only tools for classic Commandos 2 PCK archives. The desktop viewer
-uses the same Rust decoder as the CLI. No game files are bundled. Use
-your own local installation. The HD Remaster has a different format.
+Made to help generate HD artwork for the menus of the classic Commandos 2, to use with
+[ModernPatch](https://github.com/TweenzY-Y/Commandos2-ModernPatch). It reads the pictures and
+videos of your own copy of the game, enlarges them with AI models and draws the texts and
+buttons again in 1920x1080. It never changes the game's own files.
+
+It has a desktop viewer for the game's art, which also generates and installs the HD files,
+a CLI with the same Rust decoder, and [the scripts that draw the menus](tools/hd-menus/README.md).
+
+No game pictures, sounds or videos are bundled: use your own local installation. The only
+content of the game here is the text that opens nine of the missions, copied in
+tools/hd-menus/history.py because the game only has it as part of pictures. Those texts
+belong to the owners of Commandos 2. The HD Remaster has a different format.
 
 ## Desktop viewer
 
@@ -37,7 +46,7 @@ Each tab generates its own files, with the progress next to the button:
   and installs it in the game. See [Video Remaster](#video-remaster).
 - HD Menus: Generate all menus builds every redesigned screen and installs them
   in Commandos2-ModernPatch\hd, for a ModernPatch build with HD menus. It takes
-  about 3 minutes on an RTX 4070 Ti and waits for the game to be closed.
+  about 8 minutes on an RTX 4070 Ti and waits for the game to be closed.
   The tab also shows the installed screens.
 
 Check Install requirements the first time to set up target/ai-env (needs Python
@@ -126,3 +135,10 @@ with the original WMA packets, and in MP4, outside the viewer. From the reposito
     target/ai-env/Scripts/python.exe tools/render_intros.py "$game"
 
 Files go to video-cache/full. No game files are modified.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The format reader is based on CommDevToolkit, under the BSD
+license in [CMDT-LICENSE.txt](CMDT-LICENSE.txt), and the font of the menus is under the SIL
+Open Font License in [OFL.txt](tools/hd-menus/fonts/OFL.txt). The MIT license does not cover the texts
+of the game. This is a fan project, not affiliated with the owners of Commandos 2.
