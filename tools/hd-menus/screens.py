@@ -396,7 +396,8 @@ def plate(img, cx, cy, w, h, text, hot, strip=42):
         p = (p - p.mean((0, 1))) * 1.1 + np.array((116, 146, 160), np.float32)
         p = p * np.linspace(1.08, 0.88, 2 * hh)[:, None, None]
         e = np.ones((2 * hh, 2 * ww), np.float32)
-        over(img, e, cx - ww, cy - hh, p, 0.95)
+        # The frame is lit from the left, so its dark edge looks wider there: 1 pixel makes up for it.
+        over(img, e, cx - ww - 1, cy - hh, p, 0.95)
         write(img, text, cx, cy, 22, 2, (26, 20, 14), dark=True)
     else:
         write(img, text, cx, cy, 22, 2, CREAM)
