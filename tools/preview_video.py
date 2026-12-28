@@ -13,6 +13,7 @@ WEIGHTS = {
     "real": MODELS["real"],
     "anime": ("realesr-animevideov3.pth", "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d"),
     "general": ("realesr-general-x4v3.pth", "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292"),
+    "ultra2": ("4x-UltraSharpV2.safetensors", "2b5db674aa8f3864a696dccd1d07d7cc0500fbf220f35044cd30eee9a7f971a7"),
 }
 FF = ["ffmpeg", "-v", "error", "-y"]
 
