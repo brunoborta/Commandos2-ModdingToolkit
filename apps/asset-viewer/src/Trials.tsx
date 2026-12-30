@@ -50,6 +50,6 @@ export function Trials({game,name,generator}:{game:string,name:string,generator:
     </div>
    </article>})}
   {builds&&!builds.length&&<div className="empty">This copy of the toolkit has no test builds.</div>}
-  <p className="movie-note">One at a time: installing another replaces it. Your own copy of ModernPatch and its options are kept, and “Back to how it was” returns them and deletes the test build with its HD files. Saved games are not touched. The ones that generate HD files download several GB the first time and need an NVIDIA card: with the processor alone they take hours.</p>
+  <p className="movie-note">One at a time. Before the first one, your own copy of ModernPatch, its options and your keys are kept. “Back to how it was” deletes the whole test build, with its HD files, and returns them. Installing another one does the same first, so nothing of the previous one is left. Saved games are not touched. The ones that generate HD files download several GB the first time and need an NVIDIA card: with the processor alone they take hours.</p>
  </section>
 }

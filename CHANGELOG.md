@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.1] - 2026-12-30
+
+### Changed
+- Installing another test build first removes the whole previous one, with its HD files and log, and
+  returns what you had before the first. Nothing of the previous one is left.
+
+### Fixed
+- The game did not start after trying the WASD or ESDF keys of #2 and going back to ModernPatch
+  without them. "Back to how it was", and installing another test build, now return the keys that
+  you had before.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added
