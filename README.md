@@ -51,6 +51,10 @@ Each tab generates its own files, with the progress next to the button:
   UltraSharp V2, in 2 minutes, for a ModernPatch build with HD pointers, which shows
   them at the size of the interface. Delete Commandos2-ModernPatch\hd\pointer.bin to
   return to the original ones.
+  Generate interface enlarges the panels, buttons, items, backpack and notebook of the
+  missions with UltraSharp V2 (the portraits mixed with Real-ESRGAN) and writes their
+  letters with sharp fonts, in 2 minutes, for a ModernPatch build with an HD interface.
+  Delete hud.bin and text.bin in Commandos2-ModernPatch\hd to return to the original.
   The tab also shows the installed screens.
 
 Check Install requirements the first time to set up target/ai-env (needs Python
@@ -144,5 +148,6 @@ Files go to video-cache/full. No game files are modified.
 
 MIT, see [LICENSE](LICENSE). The format reader is based on CommDevToolkit, under the BSD
 license in [CMDT-LICENSE.txt](CMDT-LICENSE.txt), and the font of the menus is under the SIL
-Open Font License in [OFL.txt](tools/hd-menus/fonts/OFL.txt). The MIT license does not cover the texts
+Open Font License in [OFL.txt](tools/hd-menus/fonts/OFL.txt), like those of the interface, in
+[tools/hd-hud/fonts](tools/hd-hud/fonts). The MIT license does not cover the texts
 of the game. This is a fan project, not affiliated with the owners of Commandos 2.

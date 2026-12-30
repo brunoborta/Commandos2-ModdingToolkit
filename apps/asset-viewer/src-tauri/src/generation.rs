@@ -173,7 +173,7 @@ pub async fn generate(
                 return Err("Build the CLI first: cargo build --locked --bin commandos".into());
             }
             None
-        } else if job == "pointer" {
+        } else if job == "pointer" || job == "hud" {
             let dir = game.as_ref().ok_or("Choose your game folder")?;
             if !dir.is_absolute() || !dir.join("DATA.PCK").is_file() {
                 return Err("Select the Commandos 2 folder containing DATA.PCK.".into());
