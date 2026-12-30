@@ -13,6 +13,21 @@ content of the game here is the text that opens nine of the missions, copied in
 tools/hd-menus/history.py because the game only has it as part of pictures. Those texts
 belong to the owners of Commandos 2. The HD Remaster has a different format.
 
+## Ready to use
+
+Extract Commandos2-ModdingToolkit.zip to a folder with a short path, such as C:\C2Toolkit, and
+start Commandos2-ModdingToolkit.exe. Nothing else has to be installed: Install requirements
+downloads Python, PyTorch and the models into that folder, several GB the first time. Generating
+needs an NVIDIA card in practice: with the processor alone it takes hours.
+
+The Test PRs tab installs a build of ModernPatch for each of its open pull requests, one at a
+time, and generates the HD files that it needs. Back to how it was returns your own copy.
+
+To make the zip, with a checkout of ModernPatch beside this one:
+
+    powershell -ExecutionPolicy Bypass -File test-builds.ps1 -Patch ..\Commandos2-ModernPatch
+    powershell -ExecutionPolicy Bypass -File package.ps1
+
 ## Desktop viewer
 
 On Windows install Rust stable (MSVC), Visual Studio C++ Build Tools, the
@@ -57,9 +72,9 @@ Each tab generates its own files, with the progress next to the button:
   Delete hud.bin and text.bin in Commandos2-ModernPatch\hd to return to the original.
   The tab also shows the installed screens.
 
-Check Install requirements the first time to set up target/ai-env (needs Python
-3.13 on PATH) and download the models. Keep the viewer inside the checkout: it
-runs the scripts in tools. Only one render runs at a time. The scripts below
+Check Install requirements the first time to set up target/ai-env and download the
+models. A viewer built from the checkout needs Python 3.13 on PATH for it and has to stay
+inside the checkout: it runs the scripts in tools. Only one render runs at a time. The scripts below
 still work on their own.
 
 ## Menu comparisons

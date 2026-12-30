@@ -74,12 +74,38 @@ fn hide_console(cmd: &mut Command) {
     }
 }
 
-fn root() -> PathBuf {
+// The packaged viewer has the scripts next to it (package.ps1); otherwise, the checkout.
+pub fn root() -> PathBuf {
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_owned))
+        .filter(|dir| dir.join("tools/viewer_job.py").is_file())
+    {
+        return dir;
+    }
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(3)
         .unwrap()
         .to_owned()
+}
+
+// The packaged viewer brings uv, which downloads a Python of its own. All of it stays in the folder.
+fn own_python(root: &Path, progress: &Channel<String>) -> Result<(), String> {
+    let uv = root.join("uv.exe");
+    if !uv.is_file() {
+        return Ok(());
+    }
+    // Some files of PyTorch have long names, and Windows stops at 260 characters.
+    if root.as_os_str().len() > 90 {
+        return Err("Move the toolkit to a folder with a shorter path, such as C:\\C2Toolkit.".into());
+    }
+    let _ = progress.send("Downloading Python…".into());
+    let mut cmd = Command::new(uv);
+    cmd.args(["venv", "--no-config", "--no-cache", "--managed-python"])
+        .args(["--python", "3.13", "--clear", "target/ai-env"])
+        .env("UV_PYTHON_INSTALL_DIR", root.join("target/python"));
+    run(cmd, None, progress)
 }
 
 fn run(mut cmd: Command, input: Option<Vec<u8>>, progress: &Channel<String>) -> Result<(), String> {
@@ -194,6 +220,9 @@ pub async fn generate(
             None
         };
         if setup {
+            if !python.is_file() {
+                own_python(&root, &progress)?;
+            }
             let mut cmd = Command::new(if python.is_file() {
                 python.clone()
             } else {

@@ -179,12 +179,12 @@ def lettering(text):
     """Coverage of the whole text and the middle row of its title, both in the middle of the screen"""
     ss = screens.SS
     for size, row in SIZES:
-        lines = wrap(text, ImageFont.truetype(screens.FONT, size))
+        lines = wrap(text, ImageFont.truetype(screens.FONT, size, layout_engine=ImageFont.Layout.BASIC))
         height = len(lines) * row + lines[-1][2] * GAP
         if TITLE_ROOM + height <= TALLEST:
             break
     top = (H - height + TITLE_ROOM) // 2
-    font = ImageFont.truetype(screens.FONT, size * ss)
+    font = ImageFont.truetype(screens.FONT, size * ss, layout_engine=ImageFont.Layout.BASIC)
     sheet = Image.new("L", (W * ss, H * ss))
     draw = ImageDraw.Draw(sheet)
     for i, (x, line, paragraph) in enumerate(lines):

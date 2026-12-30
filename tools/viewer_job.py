@@ -45,7 +45,8 @@ def install(job, process):
         sp.run([str(PYTHON), "-m", "ensurepip"], check=True)
     sp.run(pip + ["torch==2.8.0", "torchvision==0.23.0",
                   "--index-url", "https://download.pytorch.org/whl/cu128"], check=True)
-    sp.run(pip + ["spandrel==0.4.2"], check=True)
+    # msvc-runtime: PyTorch needs the Visual C++ files, which a PC without them does not have
+    sp.run(pip + ["spandrel==0.4.2", "msvc-runtime==14.51.36231"], check=True)
     if job in ("menus", "pointer", "hud", "video", "videos"):
         sp.run(pip + ["opencv-python-headless==5.1.0.95"], check=True)
     if models(job, process):

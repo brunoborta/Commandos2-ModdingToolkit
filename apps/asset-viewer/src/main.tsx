@@ -6,12 +6,13 @@ import './styles.css'
 import {menuPreview,composite} from './menuPreview'
 import {GenerateButton,useGenerator,type Source} from './generate'
 import {HdMenus} from './HdMenus'
+import {Trials} from './Trials'
 
 type Entry={path:string,size:number,id:number}
 type Frame={name:string,width:number,height:number,palette:number,compression:number,x:number,y:number}
 const label=(s:string)=>s.split('/').pop()!
 const steam='C:\\Program Files (x86)\\Steam\\steamapps\\common\\Commandos 2 Men of Courage'
-const tabs={assets:'Assets',movies:'Video Remaster',menus:'HD Menus'}
+const tabs={assets:'Assets',movies:'Video Remaster',menus:'HD Menus',trials:'Test PRs'}
 const pad=(n:number)=>String(n).padStart(2,'0')
 
 const methods:Record<string,string>={original:'Original',bicubic:'Bicubic',real:'Real-ESRGAN',swinir:'SwinIR',ultra:'UltraSharp',
@@ -204,7 +205,7 @@ function App(){
  <button disabled={generator.busy} onClick={chooseGame}>Game folder…</button></>:<><code>{archive} {generation>0&&' / '+entries.length+' GRL'}</code>
 
  <button className="primary" disabled={busy} onClick={browse}>Open archive…</button></>}</header>
- {tab==='movies'?<VideoRemaster game={game} generator={generator}/>:tab==='menus'?<HdMenus game={game} generator={generator}/>:<><aside><strong>Archive files</strong><div className="tabs">{['Menus','All GRL'].map((t,i)=><button key={t} aria-pressed={menus===(i===0)} onClick={()=>onlyMenus(!i)}>{t}</button>)}</div>
+ {tab==='movies'?<VideoRemaster game={game} generator={generator}/>:tab==='menus'?<HdMenus game={game} generator={generator}/>:tab==='trials'?<Trials game={game} generator={generator}/>:<><aside><strong>Archive files</strong><div className="tabs">{['Menus','All GRL'].map((t,i)=><button key={t} aria-pressed={menus===(i===0)} onClick={()=>onlyMenus(!i)}>{t}</button>)}</div>
  <input aria-label="Filter by path" value={query} onChange={e=>search(e.target.value)} placeholder="Search archive…"/>
  <small>GALLERIES · {visible.length}</small>
  <nav>{visible.map(e=><button key={e.id} title={e.path} aria-pressed={e.id===entry?.id} onClick={()=>{if(e!==entry){setFrames([]);select(0);choose(e)}}}>

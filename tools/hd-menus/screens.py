@@ -47,7 +47,7 @@ def noise(h, w, s):
 
 
 def lettering(text, cap, track, rough=1.0):
-    f = ImageFont.truetype(str(FONT), int(cap * SS / 0.70))
+    f = ImageFont.truetype(str(FONT), int(cap * SS / 0.70), layout_engine=ImageFont.Layout.BASIC)
     ws = [f.getlength(c) * 1.06 + track * SS for c in text]
     w = int(sum(ws) - track * SS) + 16 * SS
     h = int(cap * 2 * SS)

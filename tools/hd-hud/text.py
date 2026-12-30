@@ -50,7 +50,7 @@ def written(path, wanted, widths):
     k = SCALE * FINE
     top, base = capital[0] * k, (capital[-1] + 1) * k
     size = 1000 * (base - top) / -ImageFont.truetype(path, 1000).getbbox("H", anchor="ls")[1]
-    font = ImageFont.truetype(path, size)
+    font = ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.BASIC)  # the other needs a DLL that few have
     out = []
     for code, own in wanted:
         h, w = own.shape

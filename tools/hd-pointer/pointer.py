@@ -92,6 +92,8 @@ def network(path, step, batch=8):
     if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != MODEL[1]:
         sys.exit(f"Missing or unexpected model {path}; see README.md")
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cpu":
+        step("No NVIDIA card found: with the processor this takes hours")
     model = ModelLoader().load_from_state_dict(load_file(path)).eval().to(device)
 
     def run(pictures):
@@ -103,7 +105,7 @@ def network(path, step, batch=8):
             side = -(-max(max(pictures[i].shape) for i in some) // 16) * 16
             pad = [np.pad(p, ((0, side - p.shape[0]), (0, side - p.shape[1]), (0, 0)), "edge") for p in (pictures[i] for i in some)]
             x = torch.from_numpy(np.stack(pad)[..., ::-1].copy()).permute(0, 3, 1, 2).float().to(device) / 255
-            with torch.inference_mode(), torch.autocast(device, torch.bfloat16):
+            with torch.inference_mode(), torch.autocast(device, torch.bfloat16, enabled=device == "cuda"):
                 y = model(x).float()
             if not torch.isfinite(y).all():
                 raise ValueError("Non-finite model output")

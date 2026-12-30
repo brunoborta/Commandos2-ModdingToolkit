@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod generation;
 mod menus;
+mod trials;
 mod videos;
 use commandos_core::{Entry, Frame, Gallery, Pack};
 use std::{path::PathBuf, sync::Mutex};
@@ -143,6 +144,9 @@ fn main() {
             generation::save_png,
             menus::hd_menus,
             menus::hd_menu,
+            trials::trials,
+            trials::install_trial,
+            trials::restore_trial,
             videos::videos,
             videos::live_frame,
             videos::video_files
