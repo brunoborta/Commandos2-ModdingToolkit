@@ -68,6 +68,7 @@ export function HdMenus({game,generator}:{game:string,generator:Generator}){
   </aside>
   <section>
    <div className="lab"><GenerateButton generator={generator} job="menus" label="Generate all menus" game={game}/></div>
+   <div className="lab"><GenerateButton generator={generator} job="hud" label="Generate interface" game={game}/></div>
    {loading?<HdLoading key={name} game={game} name={name!} title={names[name!]}/>:<>
    <div className="bar">
     <strong>{name&&names[name]}</strong><span className="grow"/>
