@@ -18,8 +18,18 @@ import screens
 SOURCE = "DATA/WOFIP/tst.arlc"
 SHA256 = "d3fc488373c470f115490b99b77a663e6f8165577136dc2920539658265ffe97"
 W, H = 1920, 1080
-ITEMS = (("SINGLE PLAYER", 193), ("OPTIONS", 250), ("CREDITS", 306), ("EXIT", 361))  # original y
-CX, FIRST_Y, STEP, CAP = 960, 590, 92, 38
+# Per folder: the buttons with their original y, and where the first one is now and the next ones.
+# The original 2001 version (GOG) also has Multiplayer.
+MENUS = {
+    "main": ((("SINGLE PLAYER", 193), ("OPTIONS", 250), ("CREDITS", 306), ("EXIT", 361)), 590, 92),
+    "main-multiplayer": (
+        (("SINGLE PLAYER", 194), ("MULTIPLAYER", 250), ("OPTIONS", 306), ("CREDITS", 362), ("EXIT", 418)),
+        560,
+        88,
+    ),
+}
+HALF_WIDTH = {"SINGLE PLAYER": 300, "MULTIPLAYER": 260, "OPTIONS": 190, "CREDITS": 190, "EXIT": 120}
+CX, CAP = 960, 38
 # The picture is cropped to 16:9 after its borders are stretched a little: columns
 # left of LEFT and right of RIGHT hold neither the emblem nor the title.
 LEFT, LEFT_GAIN, RIGHT, RIGHT_GAIN, TOP = 46, 12, 548, 48, 8
@@ -85,19 +95,19 @@ def place(picture, maps):
     return cv2.resize(big, (W, H), interpolation=cv2.INTER_AREA)
 
 
-def shade():
+def shade(items, first, step):
     """Darken the middle a little, to keep the lettering readable"""
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    cy = FIRST_Y + 1.5 * STEP
+    cy = first + (len(items) - 1) / 2 * step
     return (1 - 0.42 * np.exp(-((((xx - CX) / 360) ** 2 + ((yy - cy) / 230) ** 2) ** 1.5)))[..., None]
 
 
-def lettering(picture, hot):
+def lettering(picture, hot, items, first, step):
     screens.rng = np.random.default_rng(11)
     screens.paper = picture
     img = picture.copy()
-    for i, (text, _) in enumerate(ITEMS):
-        y = FIRST_Y + i * STEP
+    for i, (text, _) in enumerate(items):
+        y = first + i * step
         if hot:
             mask, _ = screens.lettering(text, CAP, 3)
             h, w = mask.shape
@@ -109,9 +119,8 @@ def lettering(picture, hot):
     return np.clip(img, 0, 255).astype(np.uint8)
 
 
-def control(i):
-    y = FIRST_Y + i * STEP
-    half = (300, 190, 190, 120)[i]
+def control(text, y):
+    half = HALF_WIDTH[text]
     return CX - half, y - 38, CX + half, y + 38
 
 
@@ -158,7 +167,7 @@ def build(game, root, models, device, step):
     if hashlib.sha256(data).hexdigest() != SHA256:
         raise SystemExit(f"{SOURCE} differs from the Steam version; nothing was built")
     still, frames = decode(data)
-    maps, dark = warp_maps(), shade()
+    maps = warp_maps()
     moving = [movement(frame, still) for frame in frames]
 
     def upscale(model, picture):
@@ -168,23 +177,34 @@ def build(game, root, models, device, step):
     general = background.load_model(models["general"], device)
     swinir = background.load_model(models["swinir"], device)
     base = upscale(general, still) * 0.6 + upscale(swinir, still) * 0.4
-    picture = place(base, maps) * dark
-    out = Path(root, "main")
+    moved_frames = []
+    for i, frame in enumerate(frames):
+        if i % 10 == 0:
+            step(f"Main menu animation {i + 1}/{len(frames)}")
+        moved = moving[i][..., None]
+        # None: the palms are where the still picture has them
+        moved_frames.append(place(base * (1 - moved) + upscale(general, frame) * moved, maps) if moved.any() else None)
+    still_hd = place(base, maps)
+    coverage = [place(m, maps) > 0.01 for m in moving]
+    for name, menu in MENUS.items():
+        draw(Path(root, name), still_hd, moved_frames, coverage, *menu)
+
+
+def draw(out, still, frames, coverage, items, first, step):
+    """One folder of files: the picture with these buttons, and the palms behind them"""
+    dark = shade(items, first, step)
+    picture = still * dark
     out.mkdir()
-    normal, hover = lettering(picture, False), lettering(picture, True)
+    normal, hover = (lettering(picture, hot, items, first, step) for hot in (False, True))
     # The palms sway behind the lettering.
     behind = (normal == np.clip(picture, 0, 255).astype(np.uint8)).all(2)
     screens.save(out / "normal.bmp", normal)
     screens.save(out / "hover.bmp", hover)
 
     packed, masks, still565 = [], [], dither565(normal)
-    for i, frame in enumerate(frames):
-        if i % 10 == 0:
-            step(f"Main menu animation {i + 1}/{len(frames)}")
-        moved = moving[i][..., None]
-        if moved.any():
-            img = place(base * (1 - moved) + upscale(general, frame) * moved, maps) * dark
-            mask = (place(moving[i], maps) > 0.01) & behind
+    for frame, moved in zip(frames, coverage):
+        if frame is not None:
+            img, mask = frame * dark, moved & behind
         else:
             img, mask = picture, np.zeros((H, W), bool)
         packed.append(dither565(np.clip(img, 0, 255).astype(np.uint8)))
@@ -197,6 +217,6 @@ def build(game, root, models, device, step):
     shutil.copyfile(screens.FONT, out / "font.ttf")
     shutil.copyfile(screens.FONT.with_name("OFL.txt"), out / "font-license.txt")
     text = f"[screen]\nsize={W},{H}\n\n[text]\nfont=Stardos Stencil\nsize=27\n"
-    for i, (_, y) in enumerate(ITEMS):
-        text += f"\n[control{i}]\nto={','.join(map(str, control(i)))}\nfrom=320,{y}\n"
+    for i, (name, y) in enumerate(items):
+        text += f"\n[control{i}]\nto={','.join(map(str, control(name, first + i * step)))}\nfrom=320,{y}\n"
     (out / "layout.ini").write_text(text, encoding="ascii")
