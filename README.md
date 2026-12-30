@@ -47,6 +47,10 @@ Each tab generates its own files, with the progress next to the button:
 - HD Menus: Generate all menus builds every redesigned screen and installs them
   in Commandos2-ModernPatch\hd, for a ModernPatch build with HD menus. It takes
   about 8 minutes on an RTX 4070 Ti and waits for the game to be closed.
+  Generate pointers enlarges the arrow and the other 560 mouse pointers with
+  UltraSharp V2, in 2 minutes, for a ModernPatch build with HD pointers, which shows
+  them at the size of the interface. Delete Commandos2-ModernPatch\hd\pointer.bin to
+  return to the original ones.
   The tab also shows the installed screens.
 
 Check Install requirements the first time to set up target/ai-env (needs Python

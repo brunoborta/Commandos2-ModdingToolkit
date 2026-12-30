@@ -18,6 +18,7 @@ URLS = {
     "general": RELEASES + "v0.2.5.0/realesr-general-x4v3.pth",
     "swinir": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/002_lightweightSR_DIV2K_s64w8_SwinIR-S_x4.pth",
     "ultra": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
+    "ultra2": "https://huggingface.co/Kim2091/UltraSharpV2/resolve/main/4x-UltraSharpV2.safetensors",
 }
 
 
@@ -25,7 +26,7 @@ def models(job, process=None):
     """The entries of URLS that a job needs"""
     if job == "video":
         return [process] if process in URLS else []
-    return {"menus": ["general", "swinir"], "videos": ["anime", "general", "real"]}.get(job, [job])
+    return {"menus": ["general", "swinir"], "pointer": ["ultra2"], "videos": ["anime", "general", "real"]}.get(job, [job])
 
 
 def weights(job):
@@ -45,7 +46,7 @@ def install(job, process):
     sp.run(pip + ["torch==2.8.0", "torchvision==0.23.0",
                   "--index-url", "https://download.pytorch.org/whl/cu128"], check=True)
     sp.run(pip + ["spandrel==0.4.2"], check=True)
-    if job in ("menus", "video", "videos"):
+    if job in ("menus", "pointer", "video", "videos"):
         sp.run(pip + ["opencv-python-headless==5.1.0.95"], check=True)
     if models(job, process):
         extra = ["--process", process] if process else []
@@ -94,6 +95,9 @@ def generate(args):
             cmd += ["--cache", args.bin / "video-cache", "--only", args.video]
             cmd += ["--process", args.process, "--mode", args.mode]
         sys.exit(sp.run(cmd).returncode)
+    if args.job == "pointer":
+        script = ROOT / "tools/hd-pointer/pointer.py"
+        sys.exit(sp.run([sys.executable, "-E", "-s", "-u", "-X", "utf8", script, args.game]).returncode)
     from preview_ai import generate_preview
     print("Loading selected image and model…")
     generate_preview(sys.stdin.buffer.read(), args.bin, ROOT / "target/models", args.job)
@@ -101,7 +105,7 @@ def generate(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("job", choices=["real", "swinir", "ultra", "menus", "video", "videos"])
+    parser.add_argument("job", choices=["real", "swinir", "ultra", "menus", "pointer", "video", "videos"])
     parser.add_argument("--video")
     parser.add_argument("--process")
     parser.add_argument("--mode")

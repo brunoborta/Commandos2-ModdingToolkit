@@ -59,7 +59,7 @@ def wait_for_the_game(step):
     asked = False
     while b"Comm2.exe" in subprocess.check_output(["tasklist", "/FI", "IMAGENAME eq Comm2.exe", "/NH"]):
         if not asked:
-            step("Close Commandos 2 to install the menus")
+            step("Close Commandos 2 to install")
         asked = True
         time.sleep(2)
 
