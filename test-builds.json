@@ -13,6 +13,6 @@
    "hint": "Look at the arrow and at the yellow ring on the ground, zoomed in."},
   {"id": "8", "title": "HD interface in the missions", "job": "hud",
    "hint": "Open the backpack and the notebook in a mission, and drag an item."},
-  {"id": "9", "title": "HD menus (Steam version only)", "job": "menus",
+  {"id": "9", "title": "HD menus", "job": "menus",
    "hint": "Go through the menus, and start and save a mission. Generating takes 15 to 25 minutes."}
 ]

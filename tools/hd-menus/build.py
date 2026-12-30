@@ -32,13 +32,16 @@ import screens
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def read_frames(cli, pck, sources, shapes={}, folders={}, alpha=False):
+def read_frames(cli, pck, sources, shapes={}, folders={}, alpha=False, gog={}):
     frames = {}
     for (gallery, index), digest in sources.items():
         name = f"DATA/{folders.get(gallery, 'MENUS')}/{gallery}.GRL"
-        raw = subprocess.run([cli, "rgba", pck, name, str(index)], check=True, stdout=subprocess.PIPE).stdout
-        if hashlib.sha256(raw).hexdigest() != digest:
-            sys.exit(f"{name} frame {index} differs from the Steam version; nothing was built")
+        for number, wanted in [gog.get((gallery, index), (index, digest)), (index, digest)]:
+            raw = subprocess.run([cli, "rgba", pck, name, str(number)], check=True, stdout=subprocess.PIPE).stdout
+            if hashlib.sha256(raw).hexdigest() == wanted:
+                break
+        else:
+            sys.exit(f"{name} frame {index} is not the one of the Steam or GOG version; nothing was built")
         rgba = np.frombuffer(raw, np.uint8).reshape(*shapes.get((gallery, index), (480, 640)), 4)
         frames[gallery, index] = rgba[..., [2, 1, 0, 3]] if alpha else rgba[..., 2::-1]
     return frames
@@ -105,6 +108,7 @@ def main():
         results.SHAPES,
         results.FOLDERS,
         alpha=True,
+        gog=results.GOG,
     )
     desk = read_frames(
         args.bin / "commandos.exe", args.game / "DATA.PCK", photos.SOURCES, folders=photos.FOLDERS

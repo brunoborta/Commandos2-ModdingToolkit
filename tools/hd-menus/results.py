@@ -20,6 +20,11 @@ SOURCES = {
     ("SCORE", 1): "d8cfa4ef87e3678b54b8be29543ecd430b87f25baad947e2626386f48fd720a2",
     ("SCORE", 3): "dde2923d15038db49ac45591a541d78606f721c61f9719dd3db028f1b309f6c9",  # a medal
 }
+# Where the original 2001 version (GOG) has another frame: it says "neutralised" and has no Continue button.
+GOG = {
+    ("SCORE", 0): (0, "daf2ff6d1c03ec4d02bfb78292f7280848456367a838f7ec5e69c5b8fca6b01f"),
+    ("SCORE", 3): (2, SOURCES["SCORE", 3]),
+}
 SHAPES = {("SCORE", 3): (35, 24)}
 FOLDERS = {"INTENDENCIA": "INTENDENCIA", "INTENDENCIA_PLUS": "INTENDENCIA"}
 W, H, CX, WIDE = 1920, 1080, 960, missions.WIDE

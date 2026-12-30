@@ -33,14 +33,15 @@ and `--process` for bicubic, anime, general or real; `processes.json` keeps the 
 Delete that folder to return to the original videos.
 
 The build stops without writing anything if a source image or a model is not
-the expected one. Only the Steam version's art is known so far. The random
+the expected one. Only the art of the English Steam and GOG versions is known so far. The random
 generators have fixed seeds: on one PC the same device gives the same files,
 and CPU and CUDA results differed by at most 1 level out of 255 per channel.
 
 - `background.py` removes the lettering, extends the picture to 16:9 and
   upscales it with two models.
 - `screens.py` draws the controls and writes the bitmaps and `layout.ini`.
-- `mainmenu.py` decodes the animated main menu, widens and upscales it, and
+- `mainmenu.py` decodes the animated main menu, widens and upscales it, with and without the
+  Multiplayer button that the original 2001 version (GOG) has, and
   writes its frames to `anim.bin` (about 48 MB).
 - `controls.py` draws Configure Controls: a picture per commando, the key caps as
   separate pieces and a copy of the game's default key mapping, for ModernPatch's test.

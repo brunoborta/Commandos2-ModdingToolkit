@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.1] - 2026-12-30
+
+### Added
+- HD main menu with the Multiplayer button, for the original 2001 version of the game (GOG).
+
+### Changed
+- The HD menus can be generated from the original 2001 version (GOG), and their test build (#9)
+  also works in it.
+
 ## [0.1.0] - 2026-12-30
 
 First release.
