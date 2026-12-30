@@ -5,7 +5,7 @@ import type {Generator} from './generate'
 type Trial={id:string,title:string,hint:string,job:string}
 const pulls='https://github.com/TweenzY-Y/Commandos2-ModernPatch/pull/'
 
-export function Trials({game,generator}:{game:string,generator:Generator}){
+export function Trials({game,name,generator}:{game:string,name:string,generator:Generator}){
  const [builds,list]=useState<Trial[]>()
  const [installed,mark]=useState<string|null>(null)
  const [chosen,choose]=useState('')
@@ -31,6 +31,7 @@ export function Trials({game,generator}:{game:string,generator:Generator}){
  const current=builds?.find(t=>t.id===installed)
  return <section className="trials">
   <div className="warning"><strong>Test builds</strong> These are not part of ModernPatch yet. Each one is an open pull request, to try in the game before it is accepted.</div>
+  <p className="target">These buttons install in <strong>{name}</strong>: <code>{game}</code></p>
   <div className="bar">
    <span>{current?`Installed: #${current.id} ${current.title}`:'No test build is installed.'}</span><span className="grow"/>
    <button disabled={busy||!installed} onClick={()=>change('restore_trial')}>Back to how it was</button>

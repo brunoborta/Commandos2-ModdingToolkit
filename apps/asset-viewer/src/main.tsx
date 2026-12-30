@@ -11,7 +11,7 @@ import {Trials} from './Trials'
 type Entry={path:string,size:number,id:number}
 type Frame={name:string,width:number,height:number,palette:number,compression:number,x:number,y:number}
 const label=(s:string)=>s.split('/').pop()!
-const steam='C:\\Program Files (x86)\\Steam\\steamapps\\common\\Commandos 2 Men of Courage'
+type Game={name:string,path:string}
 const tabs={assets:'Assets',movies:'Video Remaster',menus:'HD Menus',trials:'Test PRs'}
 const pad=(n:number)=>String(n).padStart(2,'0')
 
@@ -92,7 +92,9 @@ const views=['Original','HD','Compare'] as const
 import {VideoRemaster} from './VideoRemaster'
 function App(){
  const [tab,show]=useState<keyof typeof tabs>('assets')
- const [game,setGame]=useState(steam)
+ const [game,setGame]=useState('')
+ const [games,setGames]=useState<Game[]>([])
+ const [searched,setSearched]=useState(false)
  const generator=useGenerator()
  const [upscale,setUpscale]=useState('real')
  const [mode,setMode]=useState<'Original'|'HD'|'Compare'>('Compare')
@@ -142,7 +144,7 @@ function App(){
  const wide=view!=='Original'&&(isRedesign(b)||(view==='Compare'&&isRedesign(a)))
  const slider=view==='Compare'&&wipe&&models.length>0
  const visible=entries.filter(e=>(!menus||e.path.includes('/MENUS/'))&&e.path.toLowerCase().includes(query.toLowerCase()))
- async function load(path?:string){
+ async function load(path:string){
   wait(true);warn('')
   try{
    const [gen,title,items]=await invoke<[number,string,Entry[]]>('load',{path})
@@ -152,19 +154,19 @@ function App(){
    choose(list.find(e=>e.path.toUpperCase()==='DATA/MENUS/OPTIONS.GRL')??list.find(videoOptions)??list[0]);setMode('Compare')
    setFrames([]);select(0)
    if(!list.length)warn('This archive has no GRL images.')
-  }catch(e){warn(path?String(e):'Choose DATA.PCK from your classic Commandos 2 installation.')}
+  }catch(e){warn(String(e))}
   finally{wait(false)}
  }
  async function browse(){
   try{
    const path=await open({multiple:false,filters:[{name:'Commandos 2 archives',extensions:['pck']}]})
-   if(path){setGame(path.replace(/[\\/][^\\/]+$/,''));await load(path)}
+   if(path){useGame(path.replace(/[\\/][^\\/]+$/,''));await load(path)}
   }catch(e){warn(String(e))}
  }
  async function chooseGame(){
   try{
-   const path=await open({directory:true,defaultPath:game})
-   if(path)setGame(path)
+   const path=await open({directory:true,defaultPath:game||undefined})
+   if(path)useGame(path)
   }catch(e){warn(String(e))}
  }
  async function savePng(){
@@ -177,7 +179,20 @@ function App(){
    await invoke('save_png',await blob.arrayBuffer(),{headers:{'x-image-name':name.replace(/[^\w-]+/g,'_')}})
   }catch(e){warn(String(e))}
  }
- useEffect(()=>{void load()},[])
+ // The last folder used, or the first copy found.
+ async function findGame(){
+  try{
+   const found=await invoke<Game[]>('games')
+   const last=localStorage.getItem('game')??''
+   const path=last&&await invoke<boolean>('has_game',{path:last})?last:found[0]?.path??''
+   setGames(found);setGame(path)
+   if(path)await load(path+'\\DATA.PCK')
+  }catch(e){warn(String(e))}
+  finally{setSearched(true)}
+ }
+ function useGame(path:string){setGame(path);localStorage.setItem('game',path)}
+ const known=games.some(g=>g.path===game)||!game?games:[...games,{name:'Chosen folder',path:game}]
+ useEffect(()=>{void findGame()},[])
  useEffect(()=>{
   if(!entry)return
   document.querySelector("nav [aria-pressed=true]")?.scrollIntoView({block:"nearest"})
@@ -201,11 +216,13 @@ function App(){
  }}>
  <header><div className="badge">C2</div><strong>ASSET VIEWER</strong><small>CLASSIC (2001) EDITION</small>
  {(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=><button key={t} aria-pressed={tab===t} onClick={()=>show(t)}>{tabs[t]}</button>)}
- <span className="grow"/>{tab!=='assets'?<><code className="folder" title={game}>{game}</code>
+ <span className="grow"/>{tab!=='assets'?<>{game&&<select className="folder" aria-label="Game" title={game} disabled={generator.busy} value={game}
+  onChange={e=>useGame(e.target.value)}>{known.map(g=><option key={g.path} value={g.path}>{g.name} · {g.path}</option>)}</select>}
  <button disabled={generator.busy} onClick={chooseGame}>Game folder…</button></>:<><code>{archive} {generation>0&&' / '+entries.length+' GRL'}</code>
 
  <button className="primary" disabled={busy} onClick={browse}>Open archive…</button></>}</header>
- {tab==='movies'?<VideoRemaster game={game} generator={generator}/>:tab==='menus'?<HdMenus game={game} generator={generator}/>:tab==='trials'?<Trials game={game} generator={generator}/>:<><aside><strong>Archive files</strong><div className="tabs">{['Menus','All GRL'].map((t,i)=><button key={t} aria-pressed={menus===(i===0)} onClick={()=>onlyMenus(!i)}>{t}</button>)}</div>
+ {tab!=='assets'&&!game?<div className="empty">{searched&&<><p>Commandos 2 was not found in Steam or GOG.</p>
+ <button className="primary" onClick={chooseGame}>Choose the game folder</button></>}</div>:tab==='movies'?<VideoRemaster game={game} generator={generator}/>:tab==='menus'?<HdMenus game={game} generator={generator}/>:tab==='trials'?<Trials game={game} name={known.find(g=>g.path===game)?.name??''} generator={generator}/>:<><aside><strong>Archive files</strong><div className="tabs">{['Menus','All GRL'].map((t,i)=><button key={t} aria-pressed={menus===(i===0)} onClick={()=>onlyMenus(!i)}>{t}</button>)}</div>
  <input aria-label="Filter by path" value={query} onChange={e=>search(e.target.value)} placeholder="Search archive…"/>
  <small>GALLERIES · {visible.length}</small>
  <nav>{visible.map(e=><button key={e.id} title={e.path} aria-pressed={e.id===entry?.id} onClick={()=>{if(e!==entry){setFrames([]);select(0);choose(e)}}}>

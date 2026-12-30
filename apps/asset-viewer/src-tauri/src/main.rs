@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod games;
 mod generation;
 mod menus;
 mod trials;
@@ -15,12 +16,7 @@ struct Session {
 }
 type Store<'a> = State<'a, Mutex<Session>>;
 #[tauri::command]
-fn load(path: Option<String>, state: Store<'_>) -> Result<(usize, String, Vec<Entry>), String> {
-    let path = path.map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(
-            r"C:\Program Files (x86)\Steam\steamapps\common\Commandos 2 Men of Courage\DATA.PCK",
-        )
-    });
+fn load(path: PathBuf, state: Store<'_>) -> Result<(usize, String, Vec<Entry>), String> {
     if !path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("pck"))
@@ -139,6 +135,8 @@ fn main() {
             pixels,
             available,
             prediction,
+            games::games,
+            games::has_game,
             generation::generate,
             generation::stop,
             generation::save_png,

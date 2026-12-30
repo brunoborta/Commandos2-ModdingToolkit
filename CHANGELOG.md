@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0] - 2026-12-30
+
+### Added
+- Finds the game by itself, in any Steam library and in GOG, and lists the copies found by name:
+  Steam, Steam's Legacy Version or GOG.
+- Remembers the last game folder used.
+- The Test PRs tab says which copy of the game its buttons change.
+
 ## [0.1.1] - 2026-12-30
 
 ### Added

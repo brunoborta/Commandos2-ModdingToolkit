@@ -41,8 +41,9 @@ Windows SDK, WebView2 and Node 24. From the repository root in PowerShell:
 
 For a standalone optimized executable, add --release to cargo build and
 look in target/release. Rebuild the frontend before compiling the desktop app
-after any UI change. The viewer tries Steam's default Windows location.
-Choose Open archive to select DATA.PCK elsewhere. Menus filters DATA/MENUS;
+after any UI change. The viewer finds the game in the Steam libraries and in
+the GOG folders, shows the copies in a list at the top, and remembers the last one used. Choose
+Open archive or Game folder for one that is elsewhere. Menus filters DATA/MENUS;
 All GRL includes other image galleries. Filter by path, select a frame,
 and use Fit or 1×/2×/4×. Arrow keys move between frames with a control focused.
 The grid exposes transparent pixels. XY shows the stored center values.
