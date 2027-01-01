@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2] - 2027-01-01
+
+### Changed
+- The test build of #5 shows the saving screen also with HDMenus=0.
+
+### Removed
+- The test builds of #4 and #6: they are in ModernPatch now.
+
 ## [0.2.1] - 2026-12-30
 
 ### Changed
